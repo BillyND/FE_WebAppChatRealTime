@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Request, RequestHandler, Response } from "express";
 import type { ObjectId } from "mongodb";
-import { onVercel } from "../config.js";
+import { config, onVercel } from "../config.js";
 import { database } from "../db.js";
 import { unauthorized } from "../http/errors.js";
 
 const DAY = 86_400_000;
 const LIFETIME = 30 * DAY;
+/** A Clerk sign-in is re-checked this often: a session revoked at Clerk stops working within it. */
+export const CLERK_LIFETIME = 5 * 60_000;
 // __Host- cookies require HTTPS, which local development does not have.
 const COOKIE = onVercel ? "__Host-sid" : "sid";
 
@@ -27,11 +29,27 @@ function setCookie(res: Response, value: string, maxAgeMs: number) {
   res.setHeader("Set-Cookie", attributes.join("; "));
 }
 
-export async function createSession(res: Response, userId: ObjectId) {
+export async function createSession(res: Response, userId: ObjectId, clerkSessionId?: string) {
   const { c } = await database();
   const token = newToken();
-  await c.sessions.insertOne({ _id: sha256(token), userId, createdAt: new Date(), expiresAt: new Date(Date.now() + LIFETIME) });
-  setCookie(res, token, LIFETIME);
+  const lifetime = clerkSessionId ? CLERK_LIFETIME : LIFETIME;
+  await c.sessions.insertOne({ _id: sha256(token), userId, ...(clerkSessionId && { clerkSessionId }), createdAt: new Date(), expiresAt: new Date(Date.now() + lifetime) });
+  setCookie(res, token, lifetime);
+}
+
+/** The request's session, whatever its age rules, for renewing it. */
+export async function currentSession(req: Request) {
+  const token = readCookie(req);
+  if (!token) return null;
+  const { c } = await database();
+  const session = await c.sessions.findOne({ _id: sha256(token) });
+  return session && { ...session, token };
+}
+
+export async function extendClerkSession(res: Response, session: { _id: string; token: string }) {
+  const { c } = await database();
+  await c.sessions.updateOne({ _id: session._id }, { $set: { expiresAt: new Date(Date.now() + CLERK_LIFETIME) } });
+  setCookie(res, session.token, CLERK_LIFETIME);
 }
 
 export async function destroySession(req: Request, res: Response) {
@@ -55,8 +73,10 @@ async function authenticate(req: Request, res: Response): Promise<Auth | null> {
   const sessionId = sha256(token);
   const session = await c.sessions.findOne({ _id: sessionId, expiresAt: { $gt: new Date() } });
   if (!session) return null;
-  // Sliding expiry, written at most once a day.
-  if (session.expiresAt.getTime() - Date.now() < LIFETIME - DAY) {
+  // While Clerk is in charge, sessions made by the built-in form no longer count, and vice versa.
+  if (Boolean(session.clerkSessionId) !== (config.authProvider === "clerk")) return null;
+  // Sliding expiry, written at most once a day. A Clerk session only extends with a new Clerk token.
+  if (!session.clerkSessionId && session.expiresAt.getTime() - Date.now() < LIFETIME - DAY) {
     await c.sessions.updateOne({ _id: sessionId }, { $set: { expiresAt: new Date(Date.now() + LIFETIME) } });
     setCookie(res, token, LIFETIME);
   }

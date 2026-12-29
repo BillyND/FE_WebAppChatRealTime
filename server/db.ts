@@ -4,6 +4,8 @@ import { config, onVercel } from "./config.js";
 
 export interface UserDoc {
   _id: ObjectId;
+  /** The Clerk user that signs in to this account, once linked. */
+  clerkId?: string;
   email: string;
   username: string;
   usernameLower: string;
@@ -28,12 +30,9 @@ export interface ImageDoc {
 export interface SessionDoc {
   _id: string;
   userId: ObjectId;
+  /** Set for sign-ins through Clerk: these are short and renewed with a fresh Clerk token. */
+  clerkSessionId?: string;
   createdAt: Date;
-  expiresAt: Date;
-}
-export interface ResetDoc {
-  _id: string;
-  userId: ObjectId;
   expiresAt: Date;
 }
 export interface PostDoc {
@@ -132,7 +131,6 @@ function collections(db: Db) {
   return {
     users: db.collection<UserDoc>("users"),
     sessions: db.collection<SessionDoc>("sessions"),
-    resets: db.collection<ResetDoc>("password_resets"),
     posts: db.collection<PostDoc>("posts"),
     likes: db.collection<LikeDoc>("likes"),
     comments: db.collection<CommentDoc>("comments"),
@@ -153,9 +151,12 @@ async function ensureIndexes(c: Collections) {
   const ttl = { expireAfterSeconds: 0 };
   const index = <T extends object>(col: Collection<T>, specs: Parameters<Collection<T>["createIndexes"]>[0]) => col.createIndexes(specs);
   await Promise.all([
-    index(c.users, [{ key: { email: 1 }, unique: true }, { key: { usernameLower: 1 } }]),
+    index(c.users, [
+      { key: { email: 1 }, unique: true },
+      { key: { usernameLower: 1 } },
+      { key: { clerkId: 1 }, unique: true, partialFilterExpression: { clerkId: { $type: "string" } } },
+    ]),
     index(c.sessions, [{ key: { userId: 1 } }, { key: { expiresAt: 1 }, ...ttl }]),
-    index(c.resets, [{ key: { userId: 1 } }, { key: { expiresAt: 1 }, ...ttl }]),
     index(c.posts, [{ key: { createdAt: -1, _id: -1 } }, { key: { authorId: 1, createdAt: -1, _id: -1 } }]),
     index(c.likes, [{ key: { postId: 1, userId: 1 }, unique: true }]),
     index(c.comments, [{ key: { postId: 1, _id: -1 } }, { key: { authorId: 1, clientId: 1 }, unique: true }]),

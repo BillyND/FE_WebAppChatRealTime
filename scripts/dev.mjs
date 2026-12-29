@@ -1,9 +1,8 @@
 // `npm run dev`: web app, API and - unless .env says otherwise - a throwaway database, a fake
-// Cloudinary and a fake mail server. Nothing here needs real keys.
+// Cloudinary and the built-in sign-in form. Nothing here needs real keys.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { startFakeCloudinary } from "./fake-cloudinary.mjs";
-import { startFakeSmtp } from "./fake-smtp.mjs";
 import { startMongo } from "./mongo.mjs";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -22,11 +21,9 @@ if (!env.CLOUDINARY_API_SECRET) {
   Object.assign(env, cloud.env);
   console.log("Using a fake Cloudinary.");
 }
-if (!env.SMTP_URL) {
-  const smtp = await startFakeSmtp({ onMessage: (message) => console.log("\n--- e-mail ---\n" + message.raw + "\n") });
-  stops.push(smtp.stop);
-  Object.assign(env, smtp.env);
-  console.log("E-mails are printed here instead of being sent.");
+if (!env.CLERK_SECRET_KEY || !env.VITE_CLERK_PUBLISHABLE_KEY) {
+  env.VITE_AUTH_PROVIDER = "password";
+  console.log("No Clerk keys: using the built-in e-mail and password form.");
 }
 
 const run = (command, args) => spawn(command, args, { stdio: "inherit", env });

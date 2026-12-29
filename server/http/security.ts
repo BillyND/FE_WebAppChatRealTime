@@ -28,11 +28,7 @@ export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-function sameOrigin(origin: string, req: Request) {
-  try {
-    const { host } = new URL(origin);
-    return host === req.headers.host || host === new URL(config.appUrl).host;
-  } catch {
-    return false;
-  }
-}
+/** Addresses a page of this app can be served from, for the request at hand. */
+export const siteOrigins = (req: Request) => [`https://${req.headers.host}`, `http://${req.headers.host}`, ...config.appUrls];
+
+const sameOrigin = (origin: string, req: Request) => siteOrigins(req).includes(origin);

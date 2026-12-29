@@ -30,6 +30,8 @@ export async function startServer(dbName: string, env: Record<string, string> = 
       MONGODB_DB: dbName,
       API_PORT: String(port),
       RATE_LIMIT_FACTOR: "1000",
+      // Most tests sign in with the built-in form; the Clerk tests switch it.
+      VITE_AUTH_PROVIDER: "password",
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],

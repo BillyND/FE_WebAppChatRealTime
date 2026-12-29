@@ -1,20 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, newDbName, signUp, sleep, startServer, withDb, type Server } from "./helpers.js";
-// @ts-expect-error plain JavaScript helper shared with the e2e tests
-import { startFakeSmtp } from "../../scripts/fake-smtp.mjs";
 
 const db = newDbName();
 let server: Server;
-let smtp: Awaited<ReturnType<typeof startFakeSmtp>>;
 
 beforeAll(async () => {
-  smtp = await startFakeSmtp();
-  server = await startServer(db, { ...smtp.env, APP_URL: "https://app.example.test" });
+  server = await startServer(db);
 });
-afterAll(async () => {
-  await server.stop();
-  await smtp.stop();
-});
+afterAll(() => server.stop());
 
 describe("register and login", () => {
   it("stores a salted scrypt hash and never returns it", async () => {
@@ -124,40 +117,6 @@ describe("request protection", () => {
     ] as const) {
       const res = await guest.request(method, path, method === "GET" ? undefined : {});
       expect(res.status, `${method} ${path}`).toBe(401);
-    }
-  });
-});
-
-describe("password reset", () => {
-  const linkFrom = (raw: string) => /reset-password#token=([A-Za-z0-9_-]+)/.exec(raw)![1]!;
-
-  it("mails a single-use link that signs every device out", async () => {
-    const user = await signUp(server.url, "reset");
-    const guest = new Client(server.url);
-    const asked = await guest.post("/api/auth/forgot-password", { email: user.email });
-    const unknown = await guest.post("/api/auth/forgot-password", { email: "ghost@example.com" });
-    expect(unknown.body).toEqual(asked.body);
-    for (let i = 0; i < 100 && !smtp.messages.length; i++) await sleep(50);
-    await sleep(200);
-    expect(smtp.messages).toHaveLength(1);
-    expect(smtp.messages[0]!.to).toEqual([user.email]);
-    expect(smtp.messages[0]!.raw).toContain("https://app.example.test/reset-password#token=");
-
-    const token = linkFrom(smtp.messages[0]!.raw);
-    expect((await guest.post("/api/auth/reset-password", { token, password: "a brand new password" })).status).toBe(200);
-    expect((await user.get("/api/auth/me")).body.user).toBeNull();
-    expect((await guest.post("/api/auth/reset-password", { token, password: "another password 1" })).status).toBe(400);
-    expect((await guest.post("/api/auth/login", { email: user.email, password: "a brand new password" })).status).toBe(200);
-  });
-
-  it("says so when no mail server is configured", async () => {
-    const plain = await startServer(db);
-    try {
-      const res = await new Client(plain.url).post("/api/auth/forgot-password", { email: "a@example.com" });
-      expect(res.status).toBe(503);
-      expect(res.body.error.code).toBe("MAIL_DISABLED");
-    } finally {
-      await plain.stop();
     }
   });
 });

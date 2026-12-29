@@ -1,16 +1,16 @@
-import { waitUntil } from "@vercel/functions";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { fakeVerify, hashPassword, needsRehash, verifyPassword } from "../auth/password.js";
-import { auth, createSession, destroySession, newToken, optionalAuth, requireAuth, sha256 } from "../auth/session.js";
+import { accountForClerk, readClerkToken } from "../auth/clerk.js";
+import { auth, createSession, currentSession, destroySession, extendClerkSession, optionalAuth, requireAuth, sha256 } from "../auth/session.js";
 import { config } from "../config.js";
 import { database, type UserDoc } from "../db.js";
-import { HttpError, badRequest, isDuplicate } from "../http/errors.js";
+import { HttpError, isDuplicate, notFound } from "../http/errors.js";
 import { clientIp, rateLimit } from "../http/rate-limit.js";
+import { siteOrigins } from "../http/security.js";
 import { email, parse, password } from "../http/validate.js";
 import { notify } from "../realtime/events.js";
-import { mailEnabled, sendMail } from "../services/mail.js";
 import { me } from "../services/serialize.js";
 
 export const authRoutes = Router();
@@ -20,7 +20,13 @@ const newUsername = z
   .trim()
   .regex(/^[A-Za-z0-9_]{1,15}$/, "Username must be 1 to 15 letters, numbers or underscores.");
 
-authRoutes.post("/register", async (req, res) => {
+/** The built-in e-mail and password form is switched off while Clerk handles sign-in. */
+const passwordFormOnly: RequestHandler = (_req, _res, next) => {
+  if (config.authProvider !== "password") throw notFound("Route");
+  next();
+};
+
+authRoutes.post("/register", passwordFormOnly, async (req, res) => {
   await rateLimit(res, "register", clientIp(req), 20, 3600);
   const input = parse(z.object({ email, username: newUsername, password }), req.body);
   const { c } = await database();
@@ -44,7 +50,7 @@ authRoutes.post("/register", async (req, res) => {
   res.status(201).json({ message: "Registration successful!" });
 });
 
-authRoutes.post("/login", async (req, res) => {
+authRoutes.post("/login", passwordFormOnly, async (req, res) => {
   const ip = clientIp(req);
   await rateLimit(res, "login-ip", ip, 50, 900);
   const input = parse(z.object({ email, password: z.string().min(1).max(128) }), req.body);
@@ -95,41 +101,30 @@ authRoutes.get("/me", optionalAuth, async (_req, res) => {
   res.json({ user: user ? me(user) : null });
 });
 
-const RESET_MINUTES = 30;
-
-authRoutes.post("/forgot-password", async (req, res) => {
-  if (!mailEnabled()) throw new HttpError(503, "MAIL_DISABLED", "Password reset by e-mail is not set up yet. Please contact the administrator.");
-  await rateLimit(res, "forgot-ip", clientIp(req), 5, 3600);
-  const input = parse(z.object({ email }), req.body);
-  await rateLimit(res, "forgot-email", sha256(input.email), 3, 3600);
-
-  const deliver = async () => {
-    const { c } = await database();
-    const user = await c.users.findOne({ email: input.email });
-    if (!user) return;
-    const token = newToken();
-    await c.resets.deleteMany({ userId: user._id });
-    await c.resets.insertOne({ _id: sha256(token), userId: user._id, expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) });
-    // The token sits after "#", which browsers never send to a server or a log.
-    await sendMail(
-      user.email,
-      "Reset your Social Connectify password",
-      `Hi ${user.username},\n\nOpen this link to choose a new password (valid for ${RESET_MINUTES} minutes):\n${config.appUrl}/reset-password#token=${token}\n\nIf you did not ask for this, you can ignore this e-mail.`,
-    );
-  };
-  // Sent after the answer, so response time is the same whether or not the account exists.
-  waitUntil(deliver().catch((error) => console.error("reset mail failed:", error instanceof Error ? error.message : error)));
-  res.json({ message: "If that e-mail has an account, a reset link is on its way." });
-});
-
-authRoutes.post("/reset-password", async (req, res) => {
-  await rateLimit(res, "reset-ip", clientIp(req), 10, 3600);
-  const input = parse(z.object({ token: z.string().min(20).max(100), password }), req.body);
+// The browser brings the token Clerk gave it; it gets our own session cookie, which every other
+// route and the live stream use. Called again every couple of minutes to renew it.
+authRoutes.post("/clerk", async (req, res) => {
+  if (config.authProvider !== "clerk") throw notFound("Route");
+  await rateLimit(res, "clerk", clientIp(req), 300, 600);
+  const { token } = parse(z.object({ token: z.string().min(20).max(8000) }), req.body);
+  const identity = await readClerkToken(token, siteOrigins(req));
   const { c } = await database();
-  const reset = await c.resets.findOneAndDelete({ _id: sha256(input.token), expiresAt: { $gt: new Date() } });
-  if (!reset) throw badRequest("This reset link is invalid or has expired.");
-  await c.users.updateOne({ _id: reset.userId }, { $set: { passwordHash: await hashPassword(input.password) } });
-  await c.sessions.deleteMany({ userId: reset.userId });
-  await notify("session.revoked", { userId: String(reset.userId) }, [String(reset.userId)]);
-  res.json({ message: "Password changed. Please sign in." });
+
+  const current = await currentSession(req);
+  if (current?.clerkSessionId === identity.clerkSessionId) {
+    const user = await c.users.findOne({ _id: current.userId, clerkId: identity.clerkId });
+    if (user) {
+      await extendClerkSession(res, current);
+      return void res.json({ user: me(user) });
+    }
+  }
+
+  const user = await accountForClerk(identity.clerkId);
+  // Someone else's (or an older) session in this browser ends here, along with its live streams.
+  if (current) {
+    await c.sessions.deleteOne({ _id: current._id });
+    await notify("session.revoked", { sessionId: current._id }, [String(current.userId)]);
+  }
+  await createSession(res, user._id, identity.clerkSessionId);
+  res.json({ user: me(user) });
 });

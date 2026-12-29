@@ -20,14 +20,17 @@ export const config = {
   },
   /** Raises every rate limit, for automated tests only. */
   rateFactor: Number(localOnly(env.RATE_LIMIT_FACTOR)) || 1,
-  smtpUrl: env.SMTP_URL || "",
-  mailFrom: env.MAIL_FROM || "",
   reportWebhookUrl: env.REPORT_WEBHOOK_URL || "",
-  /** Public address used in e-mail links. Never taken from the request's Host header. */
-  get appUrl() {
-    const host = env.VERCEL_ENV === "production" ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
-    return (env.APP_URL || (host ? `https://${host}` : "http://localhost:3006")).replace(/\/+$/, "");
+  /** Who checks passwords: Clerk, or ("password") the built-in form as a fallback. The browser build reads the same variable. */
+  authProvider: env.VITE_AUTH_PROVIDER === "password" ? ("password" as const) : ("clerk" as const),
+  clerk: {
+    secretKey: env.CLERK_SECRET_KEY || "",
+    apiUrl: localOnly(env.CLERK_API_URL),
   },
+  /** Public addresses of the site besides the one a request came to. */
+  appUrls: [env.APP_URL, env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_BRANCH_URL, env.VERCEL_URL]
+    .filter((value) => value !== undefined && value !== "")
+    .map((value) => new URL(value!.includes("://") ? value! : `https://${value}`).origin),
   realtime: {
     /** A stream is closed cleanly before the platform limit (Hobby: 300 s) and the browser reconnects. */
     lifetimeMs: Number(localOnly(env.SSE_LIFETIME_MS)) || 270_000,
