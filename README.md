@@ -31,14 +31,26 @@ five minutes and is renewed every two minutes, so a session revoked at Clerk sto
 five. An account from the old app is linked the first time someone signs in with the same **verified**
 e-mail. Nothing is imported into Clerk in advance.
 
-Clerk dashboard settings the app expects:
+Clerk dashboard settings in use:
 
 - Email address: required, verify at sign-up with an e-mail code, sign in with an e-mail code.
-- Password: optional. Turn it on to offer passwords and "Forgot password".
-- Google: optional social connection.
+- Password: off. With no passwords there is nothing to forget, so no "Forgot password" is offered.
+- Google: on.
 
 `vercel.json` allows Clerk's Frontend API host in the Content Security Policy. Change it there when
 moving to another Clerk instance (for example from development to production).
+
+### Files, routes and new deployments
+
+`vercel.json` uses `routes` because the headers depend on whether a file exists:
+
+- A real file under `/assets/` is served with `immutable`.
+- A missing file (anything under `/assets/`, or a path ending in an extension) is a 404 with `no-store`.
+- Every other path is a route of the app and gets `index.html`.
+
+A deployment removes the previous build's files. A tab still running it reloads itself once when a
+lazily loaded part fails (`src/lib/stale-build.js`); offline it stays as it is and says so.
+`tests/e2e/vercel-routes.ts` applies the same `routes` in the browser scenarios.
 
 ## Running it
 
