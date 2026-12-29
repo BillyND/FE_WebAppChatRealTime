@@ -54,7 +54,9 @@ authRoutes.post("/login", async (req, res) => {
   await rateLimit(res, "login-email", sha256(input.email), 50, 900);
 
   const { c } = await database();
-  const candidates = await c.users.find({ email: { $in: [...new Set([input.email, typed])] } }).limit(2).toArray();
+  // The old app lower-cased only the first letter, so that spelling is accepted as well.
+  const spellings = [...new Set([input.email, typed, typed.charAt(0).toLowerCase() + typed.slice(1)])];
+  const candidates = await c.users.find({ email: { $in: spellings } }).limit(3).toArray();
   let user: UserDoc | undefined;
   // The old app trimmed passwords in the form, so migrated accounts are checked with the trimmed text as well.
   for (const candidate of candidates) {

@@ -101,7 +101,7 @@ profile.use(requireAuth);
 
 const profileInput = z.object({
   username: z.string().trim().min(1, "Username is required.").max(50).regex(/^[^\p{Cc}]+$/u),
-  about: z.string().trim().max(300),
+  about: z.string().trim().max(1000),
   avatar: imageRef.optional(),
 });
 
