@@ -14,8 +14,6 @@ const USERNAME = /^[A-Za-z0-9_]{1,15}$/;
 const PAGES = {
   "/login": { title: "Sign in", button: "SIGN IN", other: ["/register", "Don't have an account yet? Register now!"] },
   "/register": { title: "Sign up", button: "SIGN UP", other: ["/login", "Already have an account? Log in now!"] },
-  "/forgot-password": { title: "Forgot password", button: "SEND RESET LINK", other: ["/login", "Back to sign in"] },
-  "/reset-password": { title: "New password", button: "SAVE PASSWORD", other: ["/login", "Back to sign in"] },
 };
 
 // antd already wraps the icon in a button; it only needs a name.
@@ -26,11 +24,9 @@ const passwordIcon = (visible) => {
 
 function AuthForm({ path }) {
   const navigate = useNavigate();
-  const { hash } = useLocation();
   const page = PAGES[path];
   const [values, setValues] = useState({ email: "", username: "", password: "" });
   const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState("");
 
   const field = (name) => ({
     name,
@@ -39,12 +35,12 @@ function AuthForm({ path }) {
   });
 
   const problem = () => {
-    if (path !== "/reset-password" && !EMAIL.test(values.email.trim())) return "Please enter a valid email address.";
+    if (!EMAIL.test(values.email.trim())) return "Please enter a valid email address.";
     if (path === "/register" && !USERNAME.test(values.username.trim())) {
       return "Username must be between 1 and 15 characters long and contain only letters (uppercase and lowercase), numbers, and underscores.";
     }
     if (path === "/login" && !values.password) return "Please enter your password.";
-    if ((path === "/register" || path === "/reset-password") && values.password.length < 8) return "Password must be at least 8 characters.";
+    if (path === "/register" && values.password.length < 8) return "Password must be at least 8 characters.";
     return null;
   };
 
@@ -59,17 +55,10 @@ function AuthForm({ path }) {
       if (path === "/login") {
         notifySuccess(await signIn(email, values.password));
         navigate("/", { replace: true });
-      } else if (path === "/register") {
+      } else {
         const result = await api("/auth/register", { method: "POST", body: { email, username: values.username.trim(), password: values.password } });
         notifySuccess(result.message);
         navigate("/login");
-      } else if (path === "/forgot-password") {
-        setSent((await api("/auth/forgot-password", { method: "POST", body: { email } })).message);
-      } else {
-        const token = new URLSearchParams(hash.slice(1)).get("token") || "";
-        const result = await api("/auth/reset-password", { method: "POST", body: { token, password: values.password } });
-        notifySuccess(result.message);
-        navigate("/login", { replace: true });
       }
     } catch (error) {
       notifyError(error);
@@ -86,36 +75,21 @@ function AuthForm({ path }) {
         {page.other[1]}
       </Link>
 
-      {sent ? (
-        <p role="status">{sent}</p>
-      ) : (
-        <>
-          {path !== "/reset-password" && (
-            <Input {...field("email")} size="large" type="email" inputMode="email" autoComplete="email" aria-label="Email" placeholder="Email" className="input-login" autoFocus />
-          )}
-          {path === "/register" && <Input {...field("username")} size="large" autoComplete="username" aria-label="Username" placeholder="Username" className="input-login" />}
-          {path !== "/forgot-password" && (
-            <Input.Password
-              {...field("password")}
-              size="large"
-              autoComplete={path === "/login" ? "current-password" : "new-password"}
-              aria-label="Password"
-              placeholder={path === "/reset-password" ? "New password" : "Password"}
-              className="input-login password"
-              iconRender={passwordIcon}
-            />
-          )}
-          <button type="submit" className={`press-active button-auth ${loading ? "disable-btn" : ""}`} disabled={loading}>
-            {page.button}
-            {loading && <LoadingOutlined className="spinner-auth" />}
-          </button>
-          {path === "/login" && (
-            <Link className="description-login" to="/forgot-password">
-              Forgot password?
-            </Link>
-          )}
-        </>
-      )}
+      <Input {...field("email")} size="large" type="email" inputMode="email" autoComplete="email" aria-label="Email" placeholder="Email" className="input-login" autoFocus />
+      {path === "/register" && <Input {...field("username")} size="large" autoComplete="username" aria-label="Username" placeholder="Username" className="input-login" />}
+      <Input.Password
+        {...field("password")}
+        size="large"
+        autoComplete={path === "/login" ? "current-password" : "new-password"}
+        aria-label="Password"
+        placeholder="Password"
+        className="input-login password"
+        iconRender={passwordIcon}
+      />
+      <button type="submit" className={`press-active button-auth ${loading ? "disable-btn" : ""}`} disabled={loading}>
+        {page.button}
+        {loading && <LoadingOutlined className="spinner-auth" />}
+      </button>
     </form>
   );
 }

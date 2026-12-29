@@ -13,6 +13,41 @@ export const WrapAuthScreen = styled.div`
     justify-self: center;
   }
 
+  .sign-in-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 0 16px 40px;
+    text-align: center;
+
+    h1 {
+      font-size: 28px;
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+      max-width: 400px;
+    }
+
+    .panel-card {
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+      width: min(100%, 400px);
+      padding: 24px;
+      border-radius: 12px;
+      background: rgb(16 16 16 / 85%);
+    }
+
+    .panel-button {
+      border: 1px solid #fff8;
+      border-radius: 20px;
+      padding: 6px 20px;
+    }
+  }
+
   .login-container {
     padding: 14vh 0 40px;
     display: grid;

@@ -6,11 +6,12 @@ export class ApiError extends Error {
   }
 }
 
-let unauthorized = () => {};
+let unauthorized = async () => false;
+/** The handler may renew the session; answering true repeats the request once. */
 export const onUnauthorized = (handler) => (unauthorized = handler);
 
 /** Every call goes to the same origin; the session travels in an HttpOnly cookie. */
-export async function api(path, { method = "GET", body, timeout = 20_000 } = {}) {
+export async function api(path, { method = "GET", body, timeout = 20_000, retried = false } = {}) {
   let response;
   try {
     response = await fetch(`/api${path}`, {
@@ -28,7 +29,9 @@ export async function api(path, { method = "GET", body, timeout = 20_000 } = {})
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
   if (!response.ok || data === null) {
-    if (response.status === 401 && path !== "/auth/login") unauthorized();
+    if (response.status === 401 && !path.startsWith("/auth/") && (await unauthorized()) && !retried) {
+      return api(path, { method, body, timeout, retried: true });
+    }
     throw new ApiError(response.status, data?.error?.code, data?.error?.message || "Server error!");
   }
   return data;
