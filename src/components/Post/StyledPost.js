@@ -117,7 +117,7 @@ export const WrapCreateNewPost = styled.div`
     flex: 1;
     text-align: left;
     cursor: text;
-    color: #999999;
+    color: var(--muted);
     height: 100%;
   }
 `;
@@ -197,12 +197,12 @@ export const WrapDetailPost = styled.div`
   }
 
   .time-post {
-    color: #999999;
+    color: var(--muted);
   }
 
   .count-reaction {
     font-size: 14px;
-    color: #999999;
+    color: var(--muted);
   }
 `;
 

@@ -17,7 +17,7 @@ export function DetailComment({ comment, onDelete }) {
   return (
     <div className="comment-item">
       <UserThumbnail avaUrl={comment.author.avaUrl} size={32} />
-      <div className="wrap-detail-comment" style={{ width: editing ? "100%" : "fit-content" }}>
+      <div className="wrap-detail-comment" style={editing ? { flex: 1 } : { width: "fit-content" }}>
         <div className="comment-row">
           {isOwner && !editing && (
             <div className="control-comment none-copy">
@@ -59,7 +59,7 @@ export function DetailComment({ comment, onDelete }) {
               </>
             )}
           </div>
-          <span className="sub-content-comment px-2">
+          <span className="sub-content-comment px-2" hidden={editing}>
             {comment.pending ? (
               "Writing ..."
             ) : comment.failed ? (

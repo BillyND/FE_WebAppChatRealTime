@@ -40,7 +40,7 @@ export const test = base.extend({
    * `person("alice", { phone: true })` registers an account and opens its own browser, signed in.
    * Any console error or uncaught exception in any of them fails the test.
    */
-  person: async ({ browser, baseURL, channel }, use) => {
+  person: async ({ browser, baseURL }, use) => {
     const contexts = [];
     const problems = [];
     await use(async (name, { phone = false, signedIn = true } = {}) => {

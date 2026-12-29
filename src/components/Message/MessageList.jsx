@@ -1,7 +1,7 @@
 import { LoadingOutlined } from "@ant-design/icons";
 import { Flex } from "antd";
 import { UserThumbnail } from "../../UI/UserThumbnail";
-import { OPTIONS_STYLE_CONVERSATION, TYPE_STYLE_APP } from "../../lib/constants";
+import { OPTIONS_STYLE_CONVERSATION, TYPE_STYLE_APP, bubbleColor } from "../../lib/constants";
 import { RichText, formatTimeAgo } from "../../lib/format";
 import { useWindowSize } from "../../lib/hooks";
 import { sized } from "../../lib/images";
@@ -45,7 +45,7 @@ function MessageItem({ peerId, message, older, newer, color, mine, footnote }) {
       {text && (
         <Flex className={rowClass} justify={mine ? "end" : "start"} align="center" gap={6}>
           {sending}
-          <div style={{ backgroundColor: mine ? color : undefined }} className={`wrap-message text-message ${shape}`}>
+          <div style={{ backgroundColor: mine ? bubbleColor(color) : undefined }} className={`wrap-message text-message ${shape}`}>
             <span className="message-text">
               <RichText text={text} />
             </span>

@@ -17,11 +17,11 @@ const PAGES = {
   "/reset-password": { title: "New password", button: "SAVE PASSWORD", other: ["/login", "Back to sign in"] },
 };
 
-const passwordIcon = (visible) => (
-  <button type="button" className="btn-plain password-eye" aria-label={visible ? "Hide password" : "Show password"}>
-    {visible ? <EyeOutlined /> : <EyeInvisibleOutlined />}
-  </button>
-);
+// antd already wraps the icon in a button; it only needs a name.
+const passwordIcon = (visible) => {
+  const Icon = visible ? EyeOutlined : EyeInvisibleOutlined;
+  return <Icon className="password-eye" aria-label={visible ? "Hide password" : "Show password"} />;
+};
 
 function AuthForm({ path }) {
   const navigate = useNavigate();

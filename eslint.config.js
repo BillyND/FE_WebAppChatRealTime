@@ -14,6 +14,8 @@ export default ts.config(
   },
   { files: ["tests/**/*.ts"], rules: { "@typescript-eslint/no-explicit-any": "off" } },
   { files: ["scripts/**", "*.config.js"], languageOptions: { globals: globals.node } },
+  // Browser scenarios run in Node and pass small functions into the page.
+  { files: ["tests/e2e/**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
     files: ["src/**/*.{js,jsx}"],
     plugins: { "react-hooks": hooks },

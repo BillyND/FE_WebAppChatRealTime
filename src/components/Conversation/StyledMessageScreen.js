@@ -47,10 +47,6 @@ export const WrapMessageScreen = styled.div`
       flex-shrink: 0;
     }
 
-    .user-email {
-      color: gray;
-    }
-
     .content-conversation {
       display: flex;
       flex-direction: column-reverse;
@@ -298,7 +294,7 @@ export const WrapListConversation = styled.div`
     }
 
     .info-last-message {
-      color: gray;
+      color: var(--muted);
     }
 
     .conversation-text {
@@ -312,7 +308,7 @@ export const WrapListConversation = styled.div`
     }
 
     .read {
-      color: gray !important;
+      color: var(--muted) !important;
       font-weight: 400 !important;
     }
 
@@ -327,10 +323,6 @@ export const WrapListConversation = styled.div`
     }
   }
 
-  .warning-no-conversation {
-    color: gray;
-  }
-
   .item-user {
     display: flex;
     align-items: center;
@@ -343,7 +335,7 @@ export const WrapListConversation = styled.div`
     }
 
     .user-email {
-      color: gray;
+      color: var(--muted);
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;

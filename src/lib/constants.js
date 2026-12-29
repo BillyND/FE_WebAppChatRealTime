@@ -42,3 +42,12 @@ export const OPTIONS_STYLE_CONVERSATION = [
   "rgb(81 138 88)",
   "#545764",
 ];
+
+// A few of the colors are too light for white text; bubbles use a slightly deeper shade.
+const READABLE = {
+  "#3797f0": "#1876d1",
+  "rgb(56 133 138)": "rgb(48 120 125)",
+  "rgb(155, 130, 56)": "rgb(132 110 44)",
+  "rgb(81 138 88)": "rgb(67 122 74)",
+};
+export const bubbleColor = (color) => READABLE[color] || color;

@@ -1,3 +1,11 @@
+:root {
+  /* Secondary text: at least 4.5:1 against the page and the highlighted rows. */
+  --muted: #666666;
+}
+[data-theme="dark"] {
+  --muted: #9b9b9b;
+}
+
 body,
 button,
 input,
@@ -57,7 +65,7 @@ textarea:focus-visible {
   text-overflow: ellipsis;
   min-width: 0;
 }
-.muted { color: #8a8a8a; }
+.muted { color: var(--muted); }
 .reach { min-height: 1px; flex-shrink: 0; }
 
 .none-copy,
@@ -81,7 +89,6 @@ hr {
   border: none;
   height: 1px;
   border-radius: 200px;
-  width: 100%;
   flex-shrink: 0;
 }
 hr.gray { background-color: #e5e5e5; }
@@ -120,7 +127,7 @@ hr.gray { background-color: #e5e5e5; }
   align-items: center;
   gap: 8px;
   padding: 32px 16px;
-  color: #8a8a8a;
+  color: var(--muted);
   text-align: center;
 }
 .state-message .btn-plain {
@@ -289,7 +296,7 @@ hr.gray { background-color: #e5e5e5; }
 }
 .sub-content-comment {
   font-size: 12px;
-  color: #8a8f96;
+  color: var(--muted);
   white-space: nowrap;
 }
 .control-comment {
@@ -320,9 +327,11 @@ hr.gray { background-color: #e5e5e5; }
   color: inherit;
 }
 .comment-text { font-weight: 300; }
-.cancel-edit-comment { font-size: 13px; color: #007bff; }
+.cancel-edit-comment { font-size: 13px; color: #0b66c3; }
+[data-theme="dark"] .cancel-edit-comment { color: #69b1ff; }
 .retry { color: #d9363e; text-decoration: underline; }
-.load-older { justify-self: center; font-size: 14px; color: #8a8a8a; }
+[data-theme="dark"] .retry { color: #ff7875; }
+.load-older { justify-self: center; font-size: 14px; color: var(--muted); }
 .footer-comment {
   display: flex;
   gap: 12px;
@@ -335,6 +344,12 @@ hr.gray { background-color: #e5e5e5; }
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+}
+.input-comment-row > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .input-comment {
   transition: height 0.3s;
@@ -430,10 +445,10 @@ hr.gray { background-color: #e5e5e5; }
 .message-footnote {
   gap: 8px;
   font-size: 12px;
-  color: #8a8a8a;
+  color: var(--muted);
 }
-.last-time-message { font-size: 12px; color: gray; }
-.user-active-state { font-size: 12px; color: gray; }
+.last-time-message { font-size: 12px; color: var(--muted); }
+.user-active-state { font-size: 12px; color: var(--muted); }
 
 .user-typing { display: flex; align-items: center; }
 .dot-typing {
@@ -481,6 +496,10 @@ hr.gray { background-color: #e5e5e5; }
 .connection-banner.show { opacity: 1; visibility: visible; }
 
 .search-box { position: relative; }
+/* On phones the preview covers the list behind it, however short the result. */
+@media (max-width: 699px) {
+  .wrap-preview-search { min-height: calc(100dvh - 220px); }
+}
 .search-keyword {
   display: flex;
   align-items: center;
@@ -513,7 +532,7 @@ hr.gray { background-color: #e5e5e5; }
 
 .count-follower {
   font-size: 14px;
-  color: #777777;
+  color: var(--muted);
   width: fit-content;
 }
 

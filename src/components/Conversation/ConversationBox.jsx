@@ -67,7 +67,7 @@ function ConversationBox({ peerId }) {
 
   if (!peerId) {
     return (
-      <Flex className="wrap-detail-conversation" align="center" justify="center" style={{ color: "gray" }}>
+      <Flex className="wrap-detail-conversation muted" align="center" justify="center">
         Please select a conversation!
       </Flex>
     );

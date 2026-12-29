@@ -28,6 +28,7 @@ export const WrapUserScreen = styled.div`
   }
 
   .btn-create-new-post {
+    display: block;
     min-height: 30px;
     border-radius: 8px;
     border: 0.1px solid #64646473;

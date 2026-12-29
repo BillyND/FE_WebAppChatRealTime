@@ -16,7 +16,7 @@ test("sign up, sign in, wrong password, redirects and sign out", async ({ person
   await page.getByRole("button", { name: "SIGN UP" }).click();
   await expect(page.getByText("Password must be at least 8 characters.")).toBeVisible();
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Show password" }).click();
+  await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
   // Enter submits the form.
   await page.getByLabel("Password", { exact: true }).press("Enter");
