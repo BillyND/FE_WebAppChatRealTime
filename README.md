@@ -1,96 +1,84 @@
-# Real-Time Web Chat Application
+# Social Connectify
 
-This project is a real-time web chat application built with React.js and JavaScript. It allows users to chat with each other in real-time with a user-friendly interface.
+A small social network with chat: posts with a picture, comments, likes, follows, people search and
+real-time messages. One Vercel project serves the React app and the API from the same origin.
 
-## Features
+## How it fits together
 
-- Real-time messaging
-- User authentication
-- Responsive design
-- Create posts
-- Edit posts
-- Like posts
-- Comment on posts
-- Follow/Unfollow users
+| Part | Where | Notes |
+| --- | --- | --- |
+| Web app | `src/` | Vite, React, antd, styled-components, zustand |
+| API | `server/`, entry `api/index.ts` | Express 5 in one Vercel Function, region `hkg1` |
+| Database | MongoDB | change streams need a replica set (every Atlas cluster is one) |
+| Sign-in | Clerk | exchanged for an HttpOnly session cookie by `POST /api/auth/clerk` |
+| Pictures | Cloudinary | uploaded straight from the browser with a signature from the API |
+| Live updates | Server-Sent Events | `GET /api/events` |
 
-## Getting Started
+### Live updates
 
-Follow these instructions to get a copy of the project up and running on your local machine for development and testing purposes.
+Every change that others should see is written to the `events` collection (kept for one hour). Each
+function instance runs **one** change stream over it, shared by all its connected browsers, and falls
+back to polling the collection if the stream is refused. A connection is closed by the server after
+270 s (the Hobby limit is 300 s); the browser reconnects with `Last-Event-ID` and receives what it
+missed. In the browser only one tab holds the connection and passes events to the others; it
+disconnects when every tab has been hidden for a minute or nothing was touched for ten, and asks
+every 20 s if streaming keeps failing.
 
-### Prerequisites
+### Sign-in
 
-Make sure you have the following software installed:
+The browser signs in with Clerk, then trades the Clerk session token for a `sid` cookie that lasts
+five minutes and is renewed every two minutes, so a session revoked at Clerk stops working within
+five. An account from the old app is linked the first time someone signs in with the same **verified**
+e-mail. Nothing is imported into Clerk in advance.
 
-- Node.js
-- npm (Node Package Manager)
+Clerk dashboard settings the app expects:
 
-### Installation
+- Email address: required, verify at sign-up with an e-mail code, sign in with an e-mail code.
+- Password: optional. Turn it on to offer passwords and "Forgot password".
+- Google: optional social connection.
 
-1. Clone the repository to your local machine:
+`vercel.json` allows Clerk's Frontend API host in the Content Security Policy. Change it there when
+moving to another Clerk instance (for example from development to production).
 
-    ```bash
-    git clone https://github.com/BillyND/FE_WebAppChatRealTime.git
-    ```
+## Running it
 
-2. Navigate to the project directory:
+Node 24.
 
-    ```bash
-    cd FE_WebAppChatRealTime
-    ```
+```bash
+npm install
+npm run dev        # http://localhost:3006
+```
 
-3. Install the necessary packages:
+Without a `.env` file this starts a throwaway database, a fake Cloudinary and the built-in sign-in
+form, so no keys are needed. To use real services, copy `.env.example` to `.env` and fill it in.
 
-    ```bash
-    npm i
-    ```
+## Checks
 
-### Running the App
+```bash
+npm run lint
+npm run typecheck                                  # server code
+npx vitest run tests/server/auth.test.ts           # API tests, one area at a time
+npx playwright test tests/e2e/chat.spec.js         # browser scenarios (uses the installed Chrome)
+```
 
-1. To start the development server, run:
+The server tests start real server processes against a temporary MongoDB replica set; the browser
+scenarios run the built app with fake Cloudinary and Clerk.
 
-    ```bash
-    npm start
-    ```
+## Deploying
 
-2. Open your browser and navigate to `http://localhost:3000` to view and test the app.
+Push a branch for a preview, merge to `main` for production. Set the variables of `.env.example` in
+the Vercel project and keep **Fluid compute** enabled. `GET /api/health` reports the database
+(`application/health+json`, no token, writes at most every 30 s).
 
-### Building for Production
+## Moving data from the old app
 
-1. To build the application for production, run:
+The old database (`social-dtb`) is only read.
 
-    ```bash
-    npm run build
-    ```
+```bash
+npm run migrate -- --dry-run     # counts only
+npm run migrate                  # copy into MONGODB_DB
+```
 
-2. To serve the production build, you can use a static server like `serve`:
-
-    ```bash
-    npm install -g serve
-    serve -s build
-    ```
-
-## Built With
-
-- [React.js](https://reactjs.org/) - JavaScript library for building user interfaces
-- [Node.js](https://nodejs.org/) - JavaScript runtime
-- [npm](https://www.npmjs.com/) - Package manager
-
-## Contributing
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct, and the process for submitting pull requests to us.
-
-## Authors
-
-- **BillyND** - *Initial work* - [BillyND's GitHub Profile](https://github.com/BillyND)
-
-See also the list of [contributors](https://github.com/BillyND/FE_WebAppChatRealTime/contributors) who participated in this project.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
-
-## Acknowledgments
-
-- Hat tip to anyone whose code was used
-- Inspiration
-- etc.
+It can be run again: nothing is doubled, things deleted in the new app stay deleted, and data added
+to the old app since the last run is brought over. Run it into production **before** people start
+signing in there, otherwise someone who signs in first gets a new, empty account.
