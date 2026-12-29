@@ -88,24 +88,6 @@ test("two devices of one account stay in step, and signing out reaches every tab
   await phone.close();
 });
 
-test("a password reset throws every signed-in screen back to sign in", async ({ person }) => {
-  const alice = await person("kicked");
-  const other = await person("resetter", { signedIn: false });
-  await alice.page.goto("/");
-  await expect(alice.page.getByText("What are you thinking?")).toBeVisible();
-  await other.api("POST", "/auth/forgot-password", { email: alice.email });
-  let token;
-  await expect
-    .poll(async () => {
-      const mails = await (await other.context.request.get("/__test/mail")).json();
-      token = mails.find((m) => m.to.includes(alice.email))?.raw.match(/#token=([\w-]+)/)?.[1];
-      return token;
-    })
-    .toBeTruthy();
-  await other.api("POST", "/auth/reset-password", { token, password: "completely different" });
-  await expect(alice.page).toHaveURL(/\/login$/, { timeout: 15_000 });
-});
-
 test("a failed load says so and can be retried", async ({ person }) => {
   const alice = await person("flaky");
   await alice.context.route("**/api/posts?*", (route) => route.abort("internetdisconnected"));

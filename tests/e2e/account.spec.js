@@ -44,33 +44,6 @@ test("sign up, sign in, wrong password, redirects and sign out", async ({ person
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("forgot password: the mailed link sets a new password", async ({ person }) => {
-  const { page, email, context } = await person("forgot", { signedIn: false });
-  await page.goto("/login");
-  await page.getByRole("link", { name: "Forgot password?" }).click();
-  await expect(page.getByRole("heading", { name: "Forgot password" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "SEND RESET LINK" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "reset link is on its way" })).toBeVisible();
-
-  let link;
-  await expect
-    .poll(async () => {
-      const mails = await (await context.request.get("/__test/mail")).json();
-      link = mails.find((m) => m.to.includes(email))?.raw.match(/http:\/\/localhost:\d+\/reset-password#token=[\w-]+/)?.[0];
-      return link;
-    })
-    .toBeTruthy();
-  await page.goto(link);
-  await page.getByLabel("Password", { exact: true }).fill("a fresh new password");
-  await page.getByRole("button", { name: "SAVE PASSWORD" }).click();
-  await expect(page.getByText("Password changed. Please sign in.")).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill("a fresh new password");
-  await page.getByRole("button", { name: "SIGN IN" }).click();
-  await expect(page.getByText("What are you thinking?")).toBeVisible();
-});
-
 test("theme, report problem and keyboard use", async ({ person }) => {
   const { page } = await person("prefs");
   await page.goto("/");

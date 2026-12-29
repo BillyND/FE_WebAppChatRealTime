@@ -4,7 +4,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default ts.config(
-  { ignores: ["dist", ".vercel", "test-results", "playwright-report"] },
+  { ignores: ["dist", "dist-clerk", ".vercel", "test-results", "playwright-report"] },
   js.configs.recommended,
   {
     files: ["**/*.ts"],
@@ -14,6 +14,8 @@ export default ts.config(
   },
   { files: ["tests/**/*.ts"], rules: { "@typescript-eslint/no-explicit-any": "off" } },
   { files: ["scripts/**", "*.config.js"], languageOptions: { globals: globals.node } },
+  // The stand-in for Clerk runs in the browser only.
+  { files: ["tests/e2e/fake-clerk-js.js"], languageOptions: { sourceType: "script", globals: globals.browser } },
   // Browser scenarios run in Node and pass small functions into the page.
   { files: ["tests/e2e/**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
