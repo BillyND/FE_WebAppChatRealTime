@@ -1,30 +1,21 @@
-import { Component, Suspense, lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Outlet, useLocation } from "react-router";
 import ImagePreview from "../UI/ImagePreview";
+import { LoadBoundary } from "../UI/LoadBoundary";
+import { ScreenFailed } from "../UI/ScreenFailed";
 import { SpinnerLoading } from "../UI/SpinnerLoading";
-import { StateMessage } from "../UI/StateMessage";
 import { useOnline } from "../lib/hooks";
+import { notifyError } from "../lib/notify";
 import { RealtimeHandler } from "../realtime/RealtimeHandler";
-import { useUi } from "../store/ui";
+import { closeComposer, useUi } from "../store/ui";
 import NavMenu from "./Home/NavMenu";
 
 const ModalNewPost = lazy(() => import("./Post/ModalNewPost"));
 
-/** A broken screen (for example a download that failed) must not blank the whole app. */
-class ScreenBoundary extends Component {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <div style={{ paddingTop: 100 }}>
-        <StateMessage onRetry={() => location.reload()}>Something went wrong on this screen.</StateMessage>
-      </div>
-    );
-  }
-}
+const composerFailed = () => {
+  closeComposer();
+  notifyError("This couldn't be opened. Check your connection and try again.");
+};
 
 function ConnectionBanner() {
   const online = useOnline();
@@ -44,12 +35,18 @@ function AppLayout() {
   return (
     <>
       <NavMenu />
-      <ScreenBoundary key={pathname}>
+      <LoadBoundary key={pathname} fallback={<ScreenFailed />}>
         <Suspense fallback={<div className="screen-loading"><SpinnerLoading /></div>}>
           <Outlet />
         </Suspense>
-      </ScreenBoundary>
-      <Suspense fallback={null}>{composer && <ModalNewPost postId={composer.postId} />}</Suspense>
+      </LoadBoundary>
+      {composer && (
+        <LoadBoundary onFail={composerFailed}>
+          <Suspense fallback={null}>
+            <ModalNewPost postId={composer.postId} />
+          </Suspense>
+        </LoadBoundary>
+      )}
       <ImagePreview />
       <ConnectionBanner />
       <RealtimeHandler />

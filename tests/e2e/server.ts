@@ -1,8 +1,9 @@
-// The built app and the API on one origin, with the same response headers as vercel.json,
+// The built app and the API on one origin, routed by the rules in vercel.json,
 // against a throwaway database, a fake Cloudinary and, in Clerk mode, a fake Clerk.
 import { readFileSync } from "node:fs";
 import express from "express";
 import { ObjectId } from "mongodb";
+import { vercelRoutes } from "./vercel-routes.js";
 // @ts-expect-error plain JavaScript helpers
 import { startFakeCloudinary } from "../../scripts/fake-cloudinary.mjs";
 // @ts-expect-error plain JavaScript helpers
@@ -27,7 +28,6 @@ const { subscriberCount } = await import("../../server/realtime/hub.js");
 const { database } = await import("../../server/db.js");
 
 const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
-const pageHeaders: { key: string; value: string }[] = vercel.headers[0].headers;
 const csp = (value: string) =>
   value
     // The fake services stand where the real ones are allowed.
@@ -76,13 +76,7 @@ if (clerk) {
     res.json({});
   });
 }
-app.use((req, res, next) => (req.url.startsWith("/api") ? api(req, res, next) : next()));
-app.use((_req, res, next) => {
-  for (const { key, value } of pageHeaders) res.setHeader(key, key === "Content-Security-Policy" ? csp(value) : value);
-  next();
-});
-app.use(express.static(dist, { index: false }));
-app.use((_req, res) => void res.sendFile("index.html", { root: dist }));
+app.use(vercelRoutes(vercel.routes, dist, api, (key, value) => (key === "Content-Security-Policy" ? csp(value) : value)));
 
 const server = app.listen(port, () => console.log(`e2e server on http://localhost:${port}`));
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

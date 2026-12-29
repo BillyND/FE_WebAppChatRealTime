@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useState } from "react";
 import BaseModal from "../../UI/BaseModal";
+import { LoadBoundary } from "../../UI/LoadBoundary";
 import { SpinnerLoading } from "../../UI/SpinnerLoading";
 import { StateMessage } from "../../UI/StateMessage";
 import { useReach } from "../../lib/hooks";
@@ -50,9 +51,16 @@ function ListPost({ feedKey, empty }) {
       <div ref={more} className="reach" />
 
       {commenting && (
-        <Suspense fallback={null}>
-          <ModalCommentPost postId={commenting} onClose={() => setCommenting(null)} />
-        </Suspense>
+        <LoadBoundary
+          onFail={() => {
+            setCommenting(null);
+            notifyError("Comments couldn't be opened. Check your connection and try again.");
+          }}
+        >
+          <Suspense fallback={null}>
+            <ModalCommentPost postId={commenting} onClose={() => setCommenting(null)} />
+          </Suspense>
+        </LoadBoundary>
       )}
       <BaseModal className="modal-delete-post" title="Delete post?" open={Boolean(toDelete)} onCancel={() => setToDelete(null)} onOk={confirmDelete} loadingFooter={deleting}>
         Post will be permanently deleted. Do you agree?

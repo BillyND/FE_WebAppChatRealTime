@@ -1,6 +1,8 @@
 import { ConfigProvider, theme } from "antd";
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { LoadBoundary } from "./UI/LoadBoundary";
+import { ScreenFailed } from "./UI/ScreenFailed";
 import { SpinnerLoading } from "./UI/SpinnerLoading";
 import { StateMessage } from "./UI/StateMessage";
 import { CLERK_KEY, USES_CLERK } from "./lib/auth-config";
@@ -100,24 +102,26 @@ function App() {
       <NotifyBridge />
       <div className={`App type-app-${styleApp.type} ${isMobile ? "" : "not-mobile"}`}>
         <BrowserRouter>
-          <Suspense fallback={<SpinnerLoading />}>
-            <SignInProvider>
-              <Routes>
-                <Route element={<Private />}>
-                  <Route index element={<HomeScreen />} />
-                  <Route path="search" element={<SearchScreen />} />
-                  <Route path="message" element={<MessageScreen />} />
-                  <Route path="user" element={<UserScreen />} />
-                  <Route path="*" element={<HomeScreen />} />
-                </Route>
-                {/* Clerk keeps its own steps (code entry, new password...) below these paths. */}
-                <Route path="login/*" element={<Public screen="sign-in" />} />
-                <Route path="register/*" element={<Public screen="sign-up" />} />
-                <Route path="forgot-password" element={<Navigate to="/login" replace />} />
-                <Route path="logout" element={<Logout />} />
-              </Routes>
-            </SignInProvider>
-          </Suspense>
+          <LoadBoundary fallback={<ScreenFailed />}>
+            <Suspense fallback={<SpinnerLoading />}>
+              <SignInProvider>
+                <Routes>
+                  <Route element={<Private />}>
+                    <Route index element={<HomeScreen />} />
+                    <Route path="search" element={<SearchScreen />} />
+                    <Route path="message" element={<MessageScreen />} />
+                    <Route path="user" element={<UserScreen />} />
+                    <Route path="*" element={<HomeScreen />} />
+                  </Route>
+                  {/* Clerk keeps its own steps (code entry, new password...) below these paths. */}
+                  <Route path="login/*" element={<Public screen="sign-in" />} />
+                  <Route path="register/*" element={<Public screen="sign-up" />} />
+                  <Route path="forgot-password" element={<Navigate to="/login" replace />} />
+                  <Route path="logout" element={<Logout />} />
+                </Routes>
+              </SignInProvider>
+            </Suspense>
+          </LoadBoundary>
         </BrowserRouter>
       </div>
     </ConfigProvider>

@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["api", "server", "tests/server"]
+  "include": ["api", "server", "tests/server", "tests/e2e/*.ts"]
 }
