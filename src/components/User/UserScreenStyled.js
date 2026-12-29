@@ -6,12 +6,29 @@ export const WrapUserScreen = styled.div`
   padding-top: 70px !important;
   width: 100%;
   display: grid;
+  align-content: start;
   gap: 16px;
   padding: ${(props) =>
-    props?.["is-mobile"] ? "0" : props?.["is-tablet"] ? "0 15%" : "0 28%"};
+    props.$mobile ? "0 0 90px" : props.$tablet ? "0 15% 90px" : "0 28% 90px"};
+
+  .profile-name {
+    font-size: 24px;
+    font-weight: 500;
+    margin: 0 0 4px;
+    word-break: break-word;
+  }
+
+  .profile-small {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-about {
+    white-space: pre-wrap;
+  }
 
   .btn-create-new-post {
-    height: 30px;
+    min-height: 30px;
     border-radius: 8px;
     border: 0.1px solid #64646473;
     width: fit-content;
@@ -21,6 +38,8 @@ export const WrapUserScreen = styled.div`
 
   .wrap-detail-user {
     .btn-edit-profile {
+      width: 100%;
+      text-align: center;
       height: 34px;
       border-radius: 8px;
       border: 0.1px solid #64646473;
@@ -36,8 +55,11 @@ export const WrapEditProfile = styled.div`
 
   .btn-done-edit {
     width: 100%;
-    background-color: ${(p) => (p?.["is-dark"] ? "#fff" : "#000000")};
-    color: ${(p) => (p?.["is-dark"] ? "#000000" : "#fff")};
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: ${(p) => (p.$dark ? "#fff" : "#000000")};
+    color: ${(p) => (p.$dark ? "#000000" : "#fff")};
     border-radius: 8px;
     height: 50px;
     overflow: hidden;
@@ -59,6 +81,6 @@ export const WrapEditProfile = styled.div`
     outline: none;
     border: none;
     background-color: transparent;
-    color: ${(p) => (p?.["is-dark"] ? "#fff" : "#000000")};
+    color: ${(p) => (p.$dark ? "#fff" : "#000000")};
   }
 `;

@@ -1,123 +1,60 @@
-import { UserThumbnail } from "@UI/UserThumbnail";
-import { addCommentToPost } from "@services/api";
-import { detailPostSubs } from "@utils/globalStates/initGlobalState";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import {
-  scrollToBottomOfElement,
-  showPopupError,
-  updateCurrentPost,
-} from "@utils/utilities";
-import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { useEffect, useRef, useState } from "react";
-import { ButtonSend } from "./ModalCommentPost";
+import { useState } from "react";
+import { ButtonSend } from "../../UI/ButtonSend";
+import { UserThumbnail } from "../../UI/UserThumbnail";
+import { isTouchDevice } from "../../lib/hooks";
+import { useAuth } from "../../store/auth";
+import { sendComment } from "../../store/posts";
 
-export const InputComment = (props) => {
-  const {
-    refInput,
-    value,
-    setValue,
-    onFocus,
-    onUpdate,
-    loading,
-    posting,
-    focus,
-    onBlur,
-    subControl,
-  } = props;
-
-  const isDisableButtonSend = !value.trim() || loading || posting;
+export function InputComment({ value, setValue, onSubmit, label, subControl, autoFocus }) {
+  const [focused, setFocused] = useState(false);
+  const disabled = !value.trim();
+  const submit = () => !disabled && onSubmit();
 
   return (
-    <Flex style={{ width: "100%" }} align="center" gap={8}>
+    <div className="input-comment-row">
       <textarea
-        autoComplete="off"
         maxLength={8000}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        ref={refInput}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
         rows={1}
+        autoFocus={autoFocus}
+        aria-label={label}
         placeholder="Type a comment..."
-        className={`input-comment ${focus ? "full" : "mini"}`}
-        style={{
-          minWidth: `calc(100% - 55px)`,
+        className={`input-comment ${focused || value.length > 80 || value.includes("\n") ? "full" : "mini"}`}
+        onChange={(e) => setValue(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={(e) => {
+          // Enter sends on a keyboard; on touch screens it makes a new line. Never while composing accents.
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !isTouchDevice()) {
+            e.preventDefault();
+            submit();
+          }
         }}
       />
-
-      <div
-        style={{ minWidth: "80px" }}
-        className={`${isDisableButtonSend ? "" : "press-active"}`}
-      >
-        <ButtonSend onClick={onUpdate} disabled={isDisableButtonSend} />
-
+      <div>
+        <ButtonSend onClick={submit} disabled={disabled} />
         {subControl}
       </div>
-    </Flex>
+    </div>
   );
-};
+}
 
-export const FooterComment = (props) => {
-  const { postId, openComment } = props;
-  const {
-    infoUser: { avaUrl, _id: userId },
-  } = useAuthUser();
-  const {
-    state: { [`post-${postId}`]: post },
-  } = useSubscription(detailPostSubs, [`post-${postId}`]);
-  const { comments, loading, posting, tempComment = "" } = post;
-  const [localValueComment, setLocalValue] = useState(tempComment);
-  const refInputComment = useRef(null);
-  const [focusInput, setFocusInput] = useState(false);
-
-  const handlePostComment = async (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    try {
-      updateCurrentPost({
-        ...post,
-        posting: true,
-        tempComment: localValueComment,
-      });
-
-      setLocalValue("");
-      scrollToBottomOfElement(postId);
-      focusInput && setFocusInput(true);
-
-      const resAddComment =
-        (await addCommentToPost({
-          postId,
-          ownerId: userId,
-          content: localValueComment,
-        })) || [];
-
-      updateCurrentPost({
-        ...post,
-        posting: false,
-        comments: [...comments, resAddComment],
-        countComment: [...comments, resAddComment].length,
-      });
-    } catch (error) {
-      console.error("===>Error handlePostComment", error);
-      showPopupError();
-    }
-  };
+export function FooterComment({ postId }) {
+  const avaUrl = useAuth((state) => state.user?.avaUrl);
+  const [value, setValue] = useState("");
 
   return (
-    <Flex gap={12} align="center">
+    <div className="footer-comment">
       <UserThumbnail avaUrl={avaUrl} size={38} />
       <InputComment
-        refInput={refInputComment}
-        value={localValueComment}
-        setValue={setLocalValue}
-        loading={loading}
-        posting={posting}
-        onUpdate={handlePostComment}
-        focus={focusInput}
-        onFocus={() => setFocusInput(true)}
-        onBlur={() => setFocusInput(false)}
+        label="Write a comment"
+        value={value}
+        setValue={setValue}
+        onSubmit={() => {
+          setValue("");
+          sendComment(postId, value.trim());
+        }}
       />
-    </Flex>
+    </div>
   );
-};
+}

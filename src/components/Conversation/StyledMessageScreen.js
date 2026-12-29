@@ -1,33 +1,27 @@
-import { styleDark, styleLight } from "@utils/constant";
+import { styleLight } from "../../lib/constants";
 import styled from "styled-components";
 
 export const WrapMessageScreen = styled.div`
-  height: ${(p) => (p?.["is-mobile"] ? "100dvh" : "100vh")};
+  height: 100dvh;
   padding-top: 70px !important;
   font-weight: 400 !important;
   display: grid;
-  grid-template-columns: ${(p) => (p?.["is-mobile"] ? "100%" : "350px auto")};
+  grid-template-columns: ${(p) => (p.$mobile ? "100%" : "350px minmax(0, 1fr)")};
 
   .wrap-all-conversations {
     height: ${(p) =>
-      p?.["is-mobile"] ? "calc(100dvh - 136px)" : "calc(100vh - 70px)"};
-    width: ${(p) => (p?.["is-mobile"] ? "100vw" : undefined)};
+      p.$mobile ? "calc(100dvh - 136px)" : "calc(100dvh - 70px)"};
+    width: ${(p) => (p.$mobile ? "100vw" : undefined)};
     border-inline-end: 1.5px solid #80808033;
   }
 
   .wrap-detail-conversation {
-    height: ${(p) => (p?.["is-mobile"] ? "100dvh" : "calc(100vh - 70px)")};
-    width: ${(p) => (p?.["is-mobile"] ? "100vw" : undefined)};
+    height: ${(p) => (p.$mobile ? "100dvh" : "calc(100dvh - 70px)")};
+    width: ${(p) => (p.$mobile ? "100vw" : undefined)};
     top: 0;
-    position: ${(p) => (p?.["is-mobile"] ? "fixed" : "static")};
-    z-index: ${(p) => (p?.["is-mobile"] ? "99" : undefined)};
-    background-color: ${(p) => (p?.["is-dark"] ? "#101010" : "#FFFFFF")};
-
-    .drag-image {
-      .drop-image-message {
-        display: block;
-      }
-    }
+    position: ${(p) => (p.$mobile ? "fixed" : "static")};
+    z-index: ${(p) => (p.$mobile ? "99" : undefined)};
+    background-color: ${(p) => (p.$dark ? "#101010" : "#FFFFFF")};
 
     .btn-view-profile {
       border-radius: 16px;
@@ -35,8 +29,22 @@ export const WrapMessageScreen = styled.div`
       outline: none;
       padding: 6px 16px;
       font-weight: bold;
-      color: ${(p) => (p?.["is-dark"] ? "#fff" : "#0000000")};
+      color: ${(p) => (p.$dark ? "#fff" : "#000000")};
       background-color: #88888838;
+
+      &:hover {
+        text-decoration: none;
+      }
+    }
+
+    .message-column {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 4px;
+    }
+
+    .chat-intro {
+      flex-shrink: 0;
     }
 
     .user-email {
@@ -46,9 +54,10 @@ export const WrapMessageScreen = styled.div`
     .content-conversation {
       display: flex;
       flex-direction: column-reverse;
-      overflow-y: scroll;
+      overflow-y: auto;
       overflow-x: hidden;
-      height: 100dvh;
+      flex: 1;
+      min-height: 0;
     }
 
     .icon-back-conversation {
@@ -73,6 +82,10 @@ export const WrapMessageScreen = styled.div`
   .footer-conversation {
     position: relative;
 
+    .composer {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    }
+
     .disable-pick-img {
       opacity: 0.5;
       cursor: no-drop;
@@ -89,6 +102,7 @@ export const WrapMessageScreen = styled.div`
       padding: 2px;
       top: 0;
       opacity: 0;
+      pointer-events: none;
       padding: 5px;
       width: 34px;
       height: 34px;
@@ -97,6 +111,7 @@ export const WrapMessageScreen = styled.div`
       &.show-back-first {
         top: -60px;
         opacity: 1;
+        pointer-events: auto;
       }
 
       &.is-dark {
@@ -116,17 +131,17 @@ export const WrapMessageScreen = styled.div`
     }
 
     .input-comment {
-      background-color: ${(p) => (p?.["is-dark"] ? "#3a3b3c" : "#adadad4f")};
-      color: ${(p) => (p?.["is-dark"] ? "#fff" : "#000000")};
+      background-color: ${(p) => (p.$dark ? "#3a3b3c" : "#adadad4f")};
+      color: ${(p) => (p.$dark ? "#fff" : "#000000")};
     }
 
     .button-send:hover {
       background-color: ${(p) =>
-        p?.["is-dark"] ? "rgb(56, 56, 56)" : "#3838381c"};
+        p.$dark ? "rgb(56, 56, 56)" : "#3838381c"};
     }
   }
 
-  .sender {
+  .wrap-message.sender {
     .time-message {
       left: -55px !important;
     }
@@ -152,8 +167,8 @@ export const WrapMessageScreen = styled.div`
   .wrap-message {
     border-radius: 18px;
     max-width: 70%;
-    word-break: break-word;
-    overflow-wrap: break-word;
+    min-width: 0;
+    overflow-wrap: anywhere;
     position: relative;
     * {
       transition: 0.2s;
@@ -164,7 +179,7 @@ export const WrapMessageScreen = styled.div`
     }
 
     &.text-message {
-      background-color: ${(p) => (p?.["is-dark"] ? "#2d2d2d" : "#efefef")};
+      background-color: ${(p) => (p.$dark ? "#2d2d2d" : "#efefef")};
       padding: 6px 12px;
     }
 
@@ -204,27 +219,12 @@ export const WrapMessageScreen = styled.div`
 
   .wrap-message-typing {
     width: fit-content;
-    transition: 0.3s;
+    height: 35px;
     border-radius: 18px !important;
-
-    &.not-typing {
-      padding: 0;
-      margin: 0 !important;
-      height: 0;
-      opacity: 0;
-    }
-
-    &.typing {
-      height: 35px;
-      opacity: 1;
-    }
   }
 
   .icon-load-send-message {
-    height: 20px;
-    .icon-loading {
-      scale: 1;
-    }
+    color: gray;
   }
 `;
 
@@ -238,9 +238,9 @@ export const WrapSearchUser = styled.div`
     padding-right: 34px;
     outline: none;
     border: none;
-    color: ${(props) => (props?.["is-dark"] ? "#fff" : "black")};
+    color: ${(props) => (props.$dark ? "#fff" : "black")};
     background-color: ${(props) =>
-      props?.["is-dark"] ? "#2d2d2d" : "#ededed"};
+      props.$dark ? "#2d2d2d" : "#ededed"};
 
     &::placeholder {
       color: gray;
@@ -259,7 +259,7 @@ export const WrapSearchUser = styled.div`
     justify-content: center;
     align-items: center;
     svg {
-      fill: ${(props) => (props?.["is-dark"] ? "#000000" : "#fff")};
+      fill: ${(props) => (props.$dark ? "#000000" : "#fff")};
     }
   }
 `;
@@ -276,8 +276,15 @@ export const WrapListConversation = styled.div`
     height: 10px;
   }
 
+  .state-message {
+    padding-top: 16px;
+  }
+
   .item-preview-conversation {
+    display: flex;
+    gap: 8px;
     width: 100%;
+    flex-shrink: 0;
     border-radius: 12px;
     cursor: pointer;
     position: relative;
@@ -294,9 +301,14 @@ export const WrapListConversation = styled.div`
       color: gray;
     }
 
+    .conversation-text {
+      min-width: 0;
+      flex: 1;
+    }
+
     .un-read {
       font-weight: 700;
-      color: ${(p) => (p?.["is-dark"] ? "#DADDE1" : "#000000")} !important;
+      color: ${(p) => (p.$dark ? "#DADDE1" : "#000000")} !important;
     }
 
     .read {
@@ -309,7 +321,7 @@ export const WrapListConversation = styled.div`
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      max-width: 160px;
+      min-width: 0;
       font-size: 13px;
       font-weight: 400;
     }
@@ -320,6 +332,10 @@ export const WrapListConversation = styled.div`
   }
 
   .item-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
     border-radius: 12px;
 
     &:hover {

@@ -1,62 +1,51 @@
 import { LoadingOutlined } from "@ant-design/icons";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
 import { Flex, Modal } from "antd";
+import { useEffect, useRef } from "react";
+import { useStyleApp } from "../store/theme";
 
-function BaseModal(props) {
-  const {
-    onOk,
-    children,
-    loadingFooter,
-    footer,
-    content,
-    style,
-    scrollId,
-    className,
-    hiddenClose,
-  } = props;
+// When the focused button disappears (a deleted comment, "Cancel"), focus falls to the page and the
+// dialog's own Escape handling no longer hears the key. The newest open dialog closes then.
+const open = [];
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.activeElement === document.body) open.at(-1)?.current?.();
+});
+
+function useEscapeWithoutFocus(isOpen, onCancel) {
+  const cancel = useRef(onCancel);
+  useEffect(() => {
+    cancel.current = onCancel;
+  });
+  useEffect(() => {
+    if (!isOpen) return;
+    open.push(cancel);
+    return () => open.splice(open.indexOf(cancel), 1);
+  }, [isOpen]);
+}
+
+function BaseModal({ onOk, okText = "Done", okDanger, children, loadingFooter, footer, className = "", bodyRef, ...rest }) {
   const {
     styleApp: { type },
   } = useStyleApp();
+  useEscapeWithoutFocus(rest.open, rest.onCancel);
 
   return (
     <Modal
-      {...props}
-      className={`${type} ${className} ${hiddenClose ? "hidden-lose" : ""}`}
-      zIndex={100}
+      {...rest}
+      className={`${type} ${className}`}
       footer={
-        footer || (
-          <Flex justify="end" gap={8} className="none-copy">
-            <div
-              className="btn-ok press-active"
-              onClick={onOk}
-              style={{
-                opacity: loadingFooter ? "0.7" : "1",
-              }}
-            >
-              {loadingFooter ? (
-                <LoadingOutlined className="spinner-ok" />
-              ) : (
-                "Done"
-              )}
-            </div>
+        footer !== undefined ? (
+          footer
+        ) : (
+          <Flex justify="end" gap={8}>
+            <button type="button" className={`btn-ok press-active ${okDanger ? "danger" : ""}`} onClick={onOk} disabled={loadingFooter}>
+              {loadingFooter ? <LoadingOutlined aria-label="Working" /> : okText}
+            </button>
           </Flex>
         )
       }
-      style={style}
     >
-      <hr
-        className="gray"
-        style={{ marginLeft: "-16px", marginRight: "-16px" }}
-      />
-      <div
-        className="container-base-modal"
-        id={scrollId}
-        style={{
-          overflowY: "scroll",
-          maxHeight: "calc(100dvh - 250px)",
-        }}
-      >
-        {content || children}
+      <div className="container-base-modal" ref={bodyRef}>
+        {children}
       </div>
     </Modal>
   );

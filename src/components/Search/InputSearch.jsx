@@ -1,131 +1,77 @@
 import { CloseOutlined } from "@ant-design/icons";
-import { IconSearchDeActive } from "@assets/icons/icon";
-import { TIME_DELAY_FETCH_API } from "@utils/constant";
-import { searchInputSubs } from "@utils/globalStates/initGlobalState";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
 import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { IconSearchDeActive } from "../../assets/icons/icon";
+import { useDebounce, useWindowSize } from "../../lib/hooks";
+import { useStyleApp } from "../../store/theme";
 import PreviewSearch from "./PreviewSearch";
-import { debounce } from "../../utils/utilities";
 
-/**
- * Functional component for search input.
- * @param {object} props - Props for the InputSearch component.
- */
-function InputSearch(props) {
+function InputSearch() {
   const {
     styleApp: { inputSearch: inputSearchStyle },
   } = useStyleApp();
-
-  const { setState: setDataSearchUser } = useSubscription(searchInputSubs, [
-    "keySearchUser",
-    "resultsPreview",
-  ]);
-
   const { isMobile } = useWindowSize();
-  const [inputSearch, setInputSearch] = useState("");
-  const refInput = useRef(null);
-  const [focusInput, setFocusInput] = useState(false);
-  const [loadingSearch, setLoadingSearch] = useState(false);
+  const [value, setValue] = useState("");
+  const [open, setOpen] = useState(false);
+  const input = useRef(null);
+  const wrap = useRef(null);
+  const keyword = useDebounce(value.trim(), 300);
+  const showing = open && Boolean(value.trim());
 
+  // Pressing anywhere else closes the preview.
   useEffect(() => {
-    const handleClickOutside = () => {
-      setFocusInput(false);
-    };
-
-    document.addEventListener("click", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("click", handleClickOutside);
-    };
+    const close = (event) => !wrap.current.contains(event.target) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
   }, []);
 
-  const handleDebounceSearch = debounce((value) => {
-    setDataSearchUser({
-      keySearchUser: value.trim(),
-    });
-  }, TIME_DELAY_FETCH_API);
-
-  const handleChangeInput = (value) => {
-    setLoadingSearch(true);
-    setInputSearch(value);
-    handleDebounceSearch(value);
-
-    setDataSearchUser({
-      resultsPreview: [],
-    });
-  };
-
-  const handleClearInputSearch = () => {
-    handleChangeInput("");
-    refInput.current?.focus();
+  const clear = () => {
+    setValue("");
+    input.current.focus();
   };
 
   return (
-    <Flex
-      onClick={(e) => {
-        e.stopPropagation();
-      }}
-      vertical
-      style={{ position: "relative" }}
-    >
+    <div ref={wrap} className="search-box" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <Flex justify="center" align="center" gap={8} className="none-copy">
         <label
           className="label-search transition-02"
-          tabIndex="0"
-          style={{
-            ...inputSearchStyle,
-            ...(!isMobile &&
-              focusInput && {
-                borderBottomLeftRadius: inputSearch ? "0px" : "16px",
-                borderBottomRightRadius: inputSearch ? "0px" : "16px",
-              }),
-          }}
+          style={{ ...inputSearchStyle, ...(!isMobile && showing && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }) }}
         >
-          <div className="prefix-input-search">
+          <div className="prefix-input-search" aria-hidden="true">
             <IconSearchDeActive style={{ scale: "0.7" }} />
           </div>
           <input
-            onFocus={() => setFocusInput(true)}
-            ref={refInput}
-            value={inputSearch}
-            onChange={(e) => handleChangeInput(e.target.value)}
+            ref={input}
+            value={value}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setOpen(true);
+            }}
             style={inputSearchStyle}
             className="input-search transition-02"
             placeholder="Search"
+            aria-label="Search people"
             type="text"
+            enterKeyHint="search"
             autoComplete="off"
           />
-
-          {!isMobile && inputSearch && (
-            <div
-              className="suffix-input-search cursor-pointer m-2"
-              onClick={handleClearInputSearch}
-            >
+          {!isMobile && value && (
+            <button type="button" className="btn-plain suffix-input-search m-2" aria-label="Clear search" onClick={clear}>
               <CloseOutlined style={{ scale: "0.7" }} />
-            </div>
+            </button>
           )}
         </label>
 
-        {isMobile && inputSearch && (
-          <span
-            onClick={handleClearInputSearch}
-            className="cursor-pointer press-active"
-          >
+        {isMobile && value && (
+          <button type="button" onClick={clear} className="btn-plain press-active">
             Cancel
-          </span>
+          </button>
         )}
       </Flex>
 
-      <PreviewSearch
-        focusInput={focusInput}
-        loadingSearch={loadingSearch}
-        setLoadingSearch={setLoadingSearch}
-        inputSearch={inputSearch}
-      />
-    </Flex>
+      {showing && <PreviewSearch typed={value.trim()} keyword={keyword} />}
+    </div>
   );
 }
 

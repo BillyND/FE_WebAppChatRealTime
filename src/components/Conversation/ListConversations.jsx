@@ -1,295 +1,133 @@
-import { SpinnerLoading } from "@UI/SpinnerLoading";
-import { UserThumbnail } from "@UI/UserThumbnail";
 import { CloseOutlined } from "@ant-design/icons";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useSearchParams } from "@utils/hooks/useSearchParams";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
-import {
-  formatTimeAgo,
-  getDataSearchParams,
-  handleGetAllConversations,
-} from "@utils/utilities";
 import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
 import { useEffect, useState } from "react";
-import { searchUserByName } from "../../services/api";
-import { TIME_DELAY_FETCH_API, TYPE_STYLE_APP } from "../../utils/constant";
-import { conversationSubs } from "../../utils/globalStates/initGlobalState";
-import { useNavigateCustom } from "../../utils/hooks/useNavigateCustom";
-import { debounce, showPopupError } from "../../utils/utilities";
+import { useNavigate } from "react-router";
+import { SpinnerLoading } from "../../UI/SpinnerLoading";
+import { StateMessage } from "../../UI/StateMessage";
+import { UserThumbnail } from "../../UI/UserThumbnail";
+import { TYPE_STYLE_APP } from "../../lib/constants";
+import { formatTimeAgo } from "../../lib/format";
+import { useDebounce, useReach, useWindowSize } from "../../lib/hooks";
+import { notifyError } from "../../lib/notify";
+import { useAuth } from "../../store/auth";
+import { isUnread, loadConversations, useChat } from "../../store/chat";
+import { useIsOnline } from "../../store/presence";
+import { useStyleApp } from "../../store/theme";
+import { searchUsers, useUsers } from "../../store/users";
 import { WrapListConversation, WrapSearchUser } from "./StyledMessageScreen";
 
-function ListConversations() {
-  const { state } = useSubscription(conversationSubs, [
-    "listConversations",
-    "fetchingConversation",
-    "usersOnline",
-  ]);
+function preview({ senderId, text, hasImage }, me) {
+  const mine = senderId === me;
+  if (hasImage && !text) return mine ? "You have sent a photo." : "You have received a photo.";
+  return mine ? `You: ${text}` : text;
+}
 
-  const [selectedConversation, setSelectedConversation] = useState(-1);
-  const { isMobile } = useWindowSize();
-  const { listConversations, fetchingConversation, usersOnline } = state || {};
-  const [receiverIdParams] = useSearchParams(["receiverId"]);
-  const { infoUser } = useAuthUser();
-  const { _id: userId } = infoUser;
+function ConversationItem({ conversation, selected, onSelect }) {
+  const me = useAuth((state) => state.user.id);
+  const { peer, lastMessage } = conversation;
+  const isOnline = useIsOnline(peer.id);
+  const state = isUnread(conversation, me) ? "un-read" : "read";
 
-  const [valueSearch, setValueSearch] = useState("");
-  const [loadingSearch, setLoadingSearch] = useState(false);
-  const trimValueSearch = valueSearch?.trim() || "";
-  const navigate = useNavigateCustom();
+  return (
+    <button type="button" className={`btn-plain item-preview-conversation p-2 pr-3 ${selected ? "selected" : ""}`} aria-current={selected || undefined} onClick={() => onSelect(peer.id)}>
+      <span className={`icon-un-read ${state === "un-read" ? "show" : ""}`} aria-label={state === "un-read" ? "Unread" : undefined} />
+      <div className="ava-user-conversation">
+        <UserThumbnail avaUrl={peer.avaUrl} size={45} />
+        {isOnline && <span className="icon-online" title="Active now" />}
+      </div>
+      <Flex vertical gap={2} className="conversation-text none-copy">
+        <span className={state}>{peer.username}</span>
+        <Flex justify="space-between" gap={8} className="info-last-message">
+          <span className={`content-last-message ${state}`}>{preview(lastMessage, me)}</span>
+          <span className={`time-last-message ${state}`}>{formatTimeAgo(lastMessage.createdAt)}</span>
+        </Flex>
+      </Flex>
+    </button>
+  );
+}
 
-  const [listUser, setListUser] = useState([]);
-  const { styleApp } = useStyleApp();
-  const isDark = styleApp.type === TYPE_STYLE_APP.DARK;
+function FoundUsers({ keyword, typed, onSelect }) {
+  const [found, setFound] = useState({ keyword: null, ids: [] });
+  const byId = useUsers((state) => state.byId);
 
   useEffect(() => {
-    handleGetAllConversations();
+    if (!keyword) return;
+    let current = true;
+    searchUsers(keyword)
+      .then((ids) => current && setFound({ keyword, ids }))
+      .catch((error) => {
+        if (!current) return;
+        setFound({ keyword, ids: [] });
+        notifyError(error);
+      });
+    return () => {
+      current = false;
+    };
+  }, [keyword]);
+
+  if (found.keyword !== typed) return <SpinnerLoading />;
+  if (!found.ids.length) return <StateMessage>No results found.</StateMessage>;
+
+  return (
+    <Flex vertical gap={12}>
+      {found.ids.map((id) => (
+        <button type="button" key={id} className="btn-plain item-user p-2 cursor-pointer none-copy" onClick={() => onSelect(id)}>
+          <UserThumbnail avaUrl={byId[id].avaUrl} size={45} />
+          <Flex vertical gap={2} style={{ minWidth: 0 }}>
+            <b className="user-name">{byId[id].username}</b>
+            <span className="user-email">{byId[id].about}</span>
+          </Flex>
+        </button>
+      ))}
+    </Flex>
+  );
+}
+
+function ListConversations({ peerId }) {
+  const list = useChat((state) => state.list);
+  const status = useChat((state) => state.listStatus);
+  const cursor = useChat((state) => state.listCursor);
+  const [search, setSearch] = useState("");
+  const typed = search.trim();
+  const keyword = useDebounce(typed, 300);
+  const { isMobile } = useWindowSize();
+  const navigate = useNavigate();
+  const { styleApp } = useStyleApp();
+  const isDark = styleApp.type === TYPE_STYLE_APP.DARK ? "true" : undefined;
+  const more = useReach(() => loadConversations({ more: true }), Boolean(cursor) && status === "ready" && !typed);
+
+  useEffect(() => {
+    loadConversations();
   }, []);
 
-  useEffect(() => {
-    applyInitDataConversation();
-  }, [listConversations.length, receiverIdParams]);
-
-  const applyInitDataConversation = debounce(() => {
-    if (!listConversations?.length) return;
-
-    const existConversation = listConversations.find(
-      (conversation) => receiverIdParams === conversation?.receiver?._id
-    );
-
-    const { _id: existConversationId } = existConversation || {};
-
-    if (receiverIdParams) {
-      handleSelectConversation(receiverIdParams, existConversationId);
-      return;
-    }
-
-    setSelectedConversation(-1);
-  }, 50);
-
-  const debounceQueryUser = debounce(async (propValue) => {
-    let finalListUser = [];
-    try {
-      const resUser = await searchUserByName({ username: propValue });
-
-      if (resUser.length && typeof resUser === "object") {
-        finalListUser = resUser;
-      }
-    } catch (error) {
-      showPopupError(error);
-    } finally {
-      setLoadingSearch(false);
-      setListUser(finalListUser);
-    }
-  }, TIME_DELAY_FETCH_API);
-
-  const handleQueryUser = (propValue) => {
-    if (!propValue?.trim()) {
-      setListUser([]);
-      return;
-    }
-
-    setLoadingSearch(true);
-    debounceQueryUser(propValue);
+  const select = (id) => {
+    setSearch("");
+    if (id !== peerId) navigate(`/message?receiverId=${id}`);
   };
-
-  const handleSelectUser = (user) => {
-    const { _id } = user || {};
-    navigate(`/message?receiverId=${_id}`);
-    handleClearInputSearch();
-  };
-
-  const handleSelectConversation = (receiverId, conversationId) => {
-    setSelectedConversation(conversationId);
-    const currentConversationId = getDataSearchParams("conversationId");
-
-    if (
-      receiverIdParams === receiverId &&
-      currentConversationId === conversationId
-    ) {
-      return;
-    }
-
-    navigate(
-      `/message?receiverId=${receiverId}${
-        conversationId ? `&conversationId=${conversationId}` : ""
-      } `
-    );
-  };
-
-  const handleClearInputSearch = () => {
-    handleQueryUser("");
-    setValueSearch("");
-  };
-
-  const renderConversationItem = (previewConversation, index) => {
-    const {
-      _id: id,
-      receiver,
-      lastMessage,
-      usersRead,
-    } = previewConversation || {};
-
-    const { avaUrl, username, _id: receiverId } = receiver || {};
-    const { timeSendLast, text, sender, img } = lastMessage || {};
-    const isSelected = selectedConversation === id;
-    const formattedTime = formatTimeAgo(timeSendLast);
-
-    const isSender = sender === userId;
-    const isRead = usersRead?.includes(userId);
-    const isOnline = usersOnline?.[receiverId];
-
-    return (
-      <Flex
-        id={`conversation-${id}`}
-        key={`${id}-${index}`}
-        className={`item-preview-conversation p-2 pr-3 ${
-          isSelected ? "selected" : ""
-        }`}
-        onClick={() => handleSelectConversation(receiverId, id)}
-        gap={8}
-      >
-        <div className={`icon-un-read ${isRead ? "" : "show"}`}></div>
-
-        <div className="ava-user-conversation">
-          <UserThumbnail avaUrl={avaUrl} size={45} />
-          {isOnline && <span className="icon-online"></span>}
-        </div>
-
-        <Flex vertical gap={2} className="width-100-per none-copy">
-          <span className={isRead ? "read" : "un-read"}>{username}</span>
-
-          <Flex justify="space-between" className="info-last-message">
-            <span
-              className={`content-last-message ${isRead ? "read" : "un-read"}`}
-            >
-              <Flex align="center" justify="center" gap={4}>
-                {img
-                  ? `${
-                      isSender
-                        ? "You have sent a photo."
-                        : "You have received a photo."
-                    }`
-                  : `${isSender ? `You: ${text}` : text}`}
-              </Flex>
-            </span>
-            <span
-              className={`time-last-message ${isRead ? "read" : "un-read"}`}
-            >
-              {formattedTime}
-            </span>
-          </Flex>
-        </Flex>
-      </Flex>
-    );
-  };
-
-  const renderUserItem = (user, index) => {
-    const { _id, username, email, avaUrl } = user || {};
-
-    return (
-      <Flex
-        key={`${_id}-${index}`}
-        align="center"
-        gap={10}
-        className="item-user p-2 cursor-pointer none-copy"
-        onClick={() => handleSelectUser(user)}
-      >
-        <UserThumbnail avaUrl={avaUrl} size={45} />
-
-        <Flex vertical gap={2}>
-          <b className="user-name">{username}</b>
-          <span className="user-email">{email}</span>
-        </Flex>
-      </Flex>
-    );
-  };
-
-  const EmptyConversation = () => {
-    if (listUser.length || listConversations.length || trimValueSearch) {
-      return null;
-    }
-
-    return (
-      <Flex
-        align="center"
-        justify="center"
-        className="warning-no-conversation mt-4"
-      >
-        No conversations yet.
-      </Flex>
-    );
-  };
-
-  const EmptyUser = () => {
-    if (!trimValueSearch || listUser.length) {
-      return null;
-    }
-
-    return (
-      <Flex
-        align="center"
-        justify="center"
-        className="warning-no-conversation mt-4"
-      >
-        No results found.
-      </Flex>
-    );
-  };
-
-  if (isMobile && receiverIdParams) {
-    return null;
-  }
 
   return (
     <Flex vertical className="wrap-all-conversations">
-      <WrapSearchUser
-        is-dark={isDark ? isDark.toString() : undefined}
-        className="p-2 mt-1 width-100-per"
-      >
-        <input
-          placeholder="Search"
-          className="width-100-per search-conversation"
-          value={valueSearch}
-          onChange={(e) => {
-            setValueSearch(e.target.value);
-            handleQueryUser(e.target.value);
-          }}
-        />
-
-        {trimValueSearch && (
-          <div
-            className="suffix-input-search cursor-pointer press-active"
-            onClick={handleClearInputSearch}
-          >
+      <WrapSearchUser $dark={isDark} className="p-2 mt-1 width-100-per">
+        <input placeholder="Search" aria-label="Search people to message" className="width-100-per search-conversation" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {typed && (
+          <button type="button" className="btn-plain suffix-input-search press-active" aria-label="Clear search" onClick={() => setSearch("")}>
             <CloseOutlined style={{ scale: "0.7" }} />
-          </div>
+          </button>
         )}
       </WrapSearchUser>
 
-      <WrapListConversation
-        is-dark={isDark ? isDark.toString() : undefined}
-        className={`${isMobile ? "px-2" : "pl-2"} pb-2`}
-      >
-        {(loadingSearch || fetchingConversation) && <SpinnerLoading />}
-
-        {!fetchingConversation && (
+      <WrapListConversation $dark={isDark} className={`${isMobile ? "px-2" : "pl-2"} pb-2`}>
+        {typed ? (
+          <FoundUsers typed={typed} keyword={keyword} onSelect={select} />
+        ) : (
           <>
-            <EmptyConversation />
-
-            {!loadingSearch && (
-              <>
-                <EmptyUser />
-
-                {!trimValueSearch &&
-                  listConversations.map(renderConversationItem)}
-
-                <Flex vertical gap={12}>
-                  {listUser?.map(renderUserItem)}
-                </Flex>
-              </>
-            )}
+            {list.map((conversation) => (
+              <ConversationItem key={conversation.id} conversation={conversation} selected={conversation.peer.id === peerId} onSelect={select} />
+            ))}
+            {!list.length && status === "ready" && <StateMessage>No conversations yet.</StateMessage>}
+            {status === "error" && <StateMessage onRetry={() => loadConversations()}>Could not load conversations.</StateMessage>}
+            {!list.length && (status === "loading" || status === "idle") && <SpinnerLoading />}
+            <div ref={more} className="reach" />
           </>
         )}
       </WrapListConversation>

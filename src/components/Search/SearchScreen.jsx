@@ -1,8 +1,6 @@
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
 import { Flex } from "antd";
-import React, { useEffect, useState } from "react";
-import { searchInputSubs } from "@utils/globalStates/initGlobalState";
+import { useWindowSize } from "../../lib/hooks";
+import { useStyleApp } from "../../store/theme";
 import InputSearch from "./InputSearch";
 import ListAllUsers from "./ListAllUsers";
 import { WrapSearchScreen } from "./SearchScreenStyled";
@@ -13,18 +11,8 @@ function SearchScreen() {
   } = useStyleApp();
   const { isMobile } = useWindowSize();
 
-  useEffect(() => {
-    searchInputSubs.updateState({
-      keySearchUser: "",
-    });
-  }, []);
-
   return (
-    <WrapSearchScreen
-      id="search-screen"
-      is-mobile={isMobile ? isMobile.toString() : undefined}
-      type-style={type}
-    >
+    <WrapSearchScreen as="main" id="search-screen" $mobile={isMobile ? "true" : undefined} $type={type}>
       <Flex vertical gap={16}>
         <InputSearch />
         <ListAllUsers />

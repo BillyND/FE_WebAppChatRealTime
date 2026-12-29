@@ -1,5 +1,5 @@
-import { TYPE_STYLE_APP } from "@utils/constant";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
+import { TYPE_STYLE_APP } from "../../lib/constants";
+import { useStyleApp } from "../../store/theme";
 import styled from "styled-components";
 
 export const IconMoreDetail = (props) => (
@@ -301,8 +301,7 @@ export const IconUserDeActive = (props) => {
   );
 };
 
-export const IconSettings = (props) => {
-  const { isActive } = props;
+export const IconSettings = ({ isActive, ...props }) => {
   const { styleApp } = useStyleApp();
   const { STROKE_COLOR_ICON } = styleApp || {};
 
@@ -591,7 +590,7 @@ export const WrapIconAntdDeActive = ({ children, style }) => {
   const { STROKE_COLOR_ICON } = styleApp || {};
 
   return (
-    <StyledWrapIcon STROKE_COLOR_ICON={STROKE_COLOR_ICON} style={style}>
+    <StyledWrapIcon $fill={STROKE_COLOR_ICON.DE_ACTIVE} style={style}>
       {children}
     </StyledWrapIcon>
   );
@@ -599,6 +598,6 @@ export const WrapIconAntdDeActive = ({ children, style }) => {
 
 const StyledWrapIcon = styled.div`
   svg {
-    fill: ${(p) => p.STROKE_COLOR_ICON.DE_ACTIVE} !important;
+    fill: ${(p) => p.$fill} !important;
   }
 `;

@@ -1,59 +1,40 @@
-import React, { useState } from "react";
-import BaseModal from "@UI/BaseModal";
-import { useModal } from "@utils/hooks/useModal";
+import { useState } from "react";
+import BaseModal from "../../UI/BaseModal";
+import { api } from "../../lib/api";
+import { notifyError, notifySuccess } from "../../lib/notify";
 import { WrapInputProblem } from "./HomeStyled";
-import { reportProblem } from "../../services/api";
-import { message } from "antd";
-import { showPopupError } from "../../utils/utilities";
 
-let cachedTimeReport = 0;
-function ModalReportProblem(props) {
-  const { state: modalState, closeModal } = useModal(["REPORT_PROBLEM"]);
-  const [inputProblem, setInputProblem] = useState("");
+function ModalReportProblem({ open, onClose }) {
+  const [detail, setDetail] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const handleClose = () => {
-    setInputProblem("");
-    closeModal("REPORT_PROBLEM");
-  };
-
-  const handleOk = async () => {
+  const send = async () => {
+    if (!detail.trim()) return notifyError("Detail problem cannot be left blank!");
+    setSending(true);
     try {
-      const trimmedProblem = inputProblem?.trim();
-      if (!trimmedProblem) throw "Detail problem cannot be left blank!";
-
-      if (Date.now() - cachedTimeReport < 3)
-        throw "Please wait 3 seconds to report back!";
-
-      cachedTimeReport = Date.now();
-      handleClose();
-      message.success("Thanks for your information!");
-
-      await reportProblem({
-        detailProblem: trimmedProblem,
-        timeReport: cachedTimeReport,
-      });
+      const result = await api("/reports", { method: "POST", body: { detail: detail.trim() } });
+      notifySuccess(result.message);
+      setDetail("");
+      onClose();
     } catch (error) {
-      showPopupError(error);
+      notifyError(error);
+    } finally {
+      setSending(false);
     }
   };
 
   return (
-    <BaseModal
-      className="modal-delete-post"
-      open={modalState["REPORT_PROBLEM"]}
-      onCancel={handleClose}
-      onOk={handleOk}
-      title="What's your problem?"
-      disable
-    >
+    <BaseModal className="modal-delete-post" open={open} onCancel={onClose} onOk={send} loadingFooter={sending} title="What's your problem?">
       <WrapInputProblem>
         <textarea
-          autoComplete="off"
-          value={inputProblem}
-          onChange={(e) => setInputProblem(e.target.value)}
+          value={detail}
+          maxLength={4000}
+          onChange={(e) => setDetail(e.target.value)}
           className="mt-3 input-problem"
+          aria-label="Describe your problem"
           placeholder="Please tell me your problem here"
           spellCheck="false"
+          autoFocus
         />
       </WrapInputProblem>
     </BaseModal>

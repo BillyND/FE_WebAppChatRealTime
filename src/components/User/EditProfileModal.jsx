@@ -1,238 +1,111 @@
-import BaseModal from "@UI/BaseModal";
-import { SpinnerLoading } from "@UI/SpinnerLoading";
-import { UserThumbnail } from "@UI/UserThumbnail";
-import { LockOutlined } from "@ant-design/icons";
-import { readFileAsDataURL, resizeImage } from "@utils/handleImages";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { Flex, message } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { useRef, useState } from "react";
+import { LoadingOutlined, LockOutlined } from "@ant-design/icons";
+import { Flex } from "antd";
+import { useEffect, useRef, useState } from "react";
+import BaseModal from "../../UI/BaseModal";
 import SeparatingLine from "../../UI/SeparatingLine";
-import { saveProfileUser } from "../../services/api";
-import { TYPE_STYLE_APP } from "../../utils/constant";
-import { listPostSubs } from "../../utils/globalStates/initGlobalState";
-import { showPopupError } from "../../utils/utilities";
+import { UserThumbnail } from "../../UI/UserThumbnail";
+import { api } from "../../lib/api";
+import { TYPE_STYLE_APP } from "../../lib/constants";
+import { compressImage, uploadImage } from "../../lib/images";
+import { notifyError, notifySuccess } from "../../lib/notify";
+import { useAuth } from "../../store/auth";
+import { refreshFeeds } from "../../store/posts";
+import { useStyleApp } from "../../store/theme";
+import { putUsers } from "../../store/users";
 import { WrapEditProfile } from "./UserScreenStyled";
 
-const InputInfoUser = (props) => {
-  const { label, value, setValue } = props;
-
+function InputInfoUser({ label, value, onChange, ...rest }) {
   return (
-    <Flex vertical className="width-100-per">
+    <label className="profile-field">
       <b>{label}</b>
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className="input-about-of-user"
-      />
-    </Flex>
+      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} className="input-about-of-user" {...rest} />
+    </label>
   );
-};
+}
 
-function EditProfileModal() {
-  const { login } = useAuthUser();
+/** Mounted only while open, so the fields always start from the saved profile. */
+function EditProfileModal({ onClose }) {
+  const user = useAuth((state) => state.user);
   const {
-    state: { currentUser },
-  } = useSubscription(listPostSubs, ["currentUser"]);
-  const {
-    styleApp: { type: typeStyle },
+    styleApp: { type },
   } = useStyleApp();
-  const { avaUrl, username, email, showEditProfile, about } = currentUser || {};
-  const [infoUser, setInfoUser] = useState({
-    username: username,
-    about: about,
-    loadingUpdate: false,
-    avaUrl: avaUrl,
-    loadingParseImage: false,
-  });
+  const [username, setUsername] = useState(user.username);
+  const [about, setAbout] = useState(user.about);
+  const [picture, setPicture] = useState(null);
+  const [preparing, setPreparing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileInput = useRef(null);
 
-  const [newAvaUrl, setNewAvaUrl] = useState(avaUrl);
-  const refInputImage = useRef(null);
+  useEffect(() => {
+    const url = picture?.preview;
+    return () => url && URL.revokeObjectURL(url);
+  }, [picture]);
 
-  const handleClosePreview = () => {
-    listPostSubs.updateState({
-      currentUser: { ...currentUser, showEditProfile: false },
-    });
-  };
-
-  const handleCancelSave = () => {
-    handleClosePreview();
-    setInfoUser({ username: username, about: about });
-    setNewAvaUrl(avaUrl);
-
-    if (refInputImage.current) {
-      refInputImage.current.value = null;
-    }
-  };
-
-  const handleSaveProfile = async () => {
+  const pick = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setPreparing(true);
     try {
-      // Start updating loading state
-      setInfoUser((prevInfoUser) => ({
-        ...prevInfoUser,
-        loadingUpdate: true,
-      }));
-
-      // Save the new user profile information
-      const resSaveProfile = await saveProfileUser({
-        ...infoUser,
-        avaUrl: newAvaUrl,
-      });
-
-      if (!resSaveProfile?._id) {
-        showPopupError();
-        return;
-      }
-
-      // Update the logged-in user information and update display state
-      login({ infoUser: { ...infoUser, ...resSaveProfile } });
-
-      // Update post states
-      listPostSubs.updateState({
-        currentUser: { ...resSaveProfile, showEditProfile: false },
-        listPostByUser: listPostSubs.state.listPostByUser.map((post) => {
-          return {
-            ...post,
-            avaUrl: resSaveProfile.avaUrl,
-            username: resSaveProfile.username,
-          };
-        }),
-        listPost: listPostSubs.state.listPost.map((post) => {
-          if (post.userId === currentUser._id) {
-            return {
-              ...post,
-              avaUrl: resSaveProfile.avaUrl,
-              username: resSaveProfile.username,
-            };
-          }
-          return post;
-        }),
-      });
-
-      // Update the new avatar URL
-      setNewAvaUrl(resSaveProfile?.avaUrl || avaUrl);
+      const { blob } = await compressImage(file, 512);
+      setPicture({ blob, preview: URL.createObjectURL(blob) });
     } catch (error) {
-      showPopupError(error);
-      console.error("===> Error handleSaveProfile:", error);
+      notifyError(error);
     } finally {
-      // Finish updating loading state
-      setInfoUser((prevInfoUser) => ({
-        ...prevInfoUser,
-        loadingUpdate: false,
-      }));
+      setPreparing(false);
     }
   };
 
-  const handleFileChange = async (event) => {
-    setInfoUser({ ...infoUser, loadingParseImage: true });
-
-    const selectedFile = event.target.files[0];
-
-    if (!selectedFile) {
-      setInfoUser({ ...infoUser, loadingParseImage: false });
-      return;
-    }
-
-    if (!selectedFile.type.startsWith("image")) {
-      message.error("Please select an image!");
-      setInfoUser({
-        ...infoUser,
-        avaUrl: avaUrl,
-      });
-      setInfoUser({ ...infoUser, loadingParseImage: false });
-      return;
-    }
-
+  const save = async (event) => {
+    event.preventDefault();
+    if (saving || preparing) return;
+    if (!username.trim()) return notifyError("Username is required.");
+    setSaving(true);
     try {
-      const resizedFile = await resizeImage(selectedFile);
-
-      const dataURL = await readFileAsDataURL(resizedFile);
-
-      setNewAvaUrl(dataURL);
+      if (picture) picture.ref ??= await uploadImage("avatar", picture.blob);
+      const result = await api("/me", { method: "PATCH", body: { username: username.trim(), about: about.trim(), ...(picture && { avatar: picture.ref }) } });
+      useAuth.getState().setUser(result.user);
+      const { id, avaUrl, username: name, about: story, followerCount } = result.user;
+      putUsers([{ id, avaUrl, username: name, about: story, followerCount }]);
+      refreshFeeds();
+      notifySuccess(result.message);
+      onClose();
     } catch (error) {
-      console.error(error);
-      showPopupError("Image is incorrect, please choose another image!");
-    } finally {
-      setInfoUser({ ...infoUser, loadingParseImage: false });
+      notifyError(error);
+      setSaving(false);
     }
   };
 
   return (
-    <BaseModal
-      className="modal-delete-post"
-      open={showEditProfile}
-      onCancel={!infoUser.loadingUpdate ? handleCancelSave : undefined}
-      onOk={() => {}}
-      hiddenClose={true}
-      footer={<></>}
-      width={400}
-    >
-      <WrapEditProfile is-dark={typeStyle === TYPE_STYLE_APP.DARK}>
-        <Flex vertical className="pt-4 pb-4 px-2" gap={12}>
+    <BaseModal className="modal-delete-post" open onCancel={() => !saving && onClose()} footer={null} width={400} aria-label="Edit profile">
+      <WrapEditProfile $dark={type === TYPE_STYLE_APP.DARK ? "true" : undefined}>
+        <form className="edit-profile pt-4 pb-4 px-2" onSubmit={save}>
           <Flex justify="space-between" gap={16} className="width-100-per">
             <Flex vertical gap={12} className="width-100-per">
               <Flex vertical>
                 <b>Email</b>
-                <Flex
-                  align="center"
-                  justify="start"
-                  gap={4}
-                  style={{ cursor: "no-drop" }}
-                >
-                  <LockOutlined />
-                  <span>{email}</span>
+                <Flex align="center" gap={4} style={{ cursor: "no-drop" }}>
+                  <LockOutlined aria-hidden="true" />
+                  <span>{user.email}</span>
                 </Flex>
               </Flex>
-              <SeparatingLine height={1} />
+              <SeparatingLine />
             </Flex>
-
-            <label
-              htmlFor="fileInputAvaUrl"
-              className="press-active label-input-avatar"
-            >
-              <UserThumbnail avaUrl={newAvaUrl} size={55} />
-            </label>
-
-            <input
-              ref={refInputImage}
-              type="file"
-              accept="image/*"
-              id="fileInputAvaUrl"
-              style={{ display: "none" }}
-              onChange={handleFileChange}
-            />
+            <button type="button" className="btn-plain press-active label-input-avatar" aria-label="Change picture" onClick={() => fileInput.current.click()}>
+              {preparing ? <LoadingOutlined /> : <UserThumbnail avaUrl={picture?.preview || user.avaUrl} size={55} />}
+            </button>
+            <input ref={fileInput} type="file" accept="image/*" hidden onChange={pick} />
           </Flex>
 
-          <InputInfoUser
-            label="User name"
-            value={infoUser.username}
-            setValue={(value) => setInfoUser({ ...infoUser, username: value })}
-          />
-          <SeparatingLine height={1} />
+          <InputInfoUser label="User name" value={username} onChange={setUsername} maxLength={50} />
+          <SeparatingLine />
+          <InputInfoUser label="Story" value={about} onChange={setAbout} maxLength={1000} />
 
-          <Flex justify="space-between" gap={16}>
-            <InputInfoUser
-              label="Story"
-              value={infoUser.about}
-              setValue={(value) => setInfoUser({ ...infoUser, about: value })}
-            />
-          </Flex>
-          <Flex
-            align="center"
-            justify="center"
-            className={`btn-done-edit press-active ${
-              infoUser.loadingUpdate ? "loading" : ""
-            }`}
-            onClick={handleSaveProfile}
-          >
+          <button type="submit" className={`btn-plain btn-done-edit press-active ${saving ? "loading" : ""}`} disabled={saving}>
             Done
-            {infoUser.loadingUpdate && (
-              <SpinnerLoading className="spinner-update-info" />
-            )}
-          </Flex>
-        </Flex>
+            {saving && <LoadingOutlined className="ml-2" />}
+          </button>
+        </form>
       </WrapEditProfile>
     </BaseModal>
   );

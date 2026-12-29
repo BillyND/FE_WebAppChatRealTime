@@ -2,20 +2,22 @@ import styled from "styled-components";
 
 export const WrapAuthScreen = styled.div`
   min-height: 100dvh;
-  background-image: url("https://cdn.shopify.com/s/files/1/0673/7366/2426/files/mountainspinkskytwilightsunsetdusksnowcovered2560x1440826321699778651102-min.jpg?v=1707402349");
+  background-color: #1b1530;
+  background-image: url("/auth-bg.webp");
   background-repeat: no-repeat;
   background-size: cover;
+  background-position: center;
   color: #fff;
 
   .login-container {
-    padding-top: 20vh;
+    padding: 20vh 0 40px;
     display: grid;
 
     .login-content {
       display: grid;
       gap: 20px;
       max-width: 600px;
-      padding-bottom: 100px;
+      padding-bottom: 60px;
 
       .header-login {
         font-size: 34px;
@@ -25,73 +27,51 @@ export const WrapAuthScreen = styled.div`
       .description-login {
         color: #fff;
         font-weight: 300;
-      }
+        justify-self: center;
 
-      .form-control {
-        height: calc(1.6em + 1.875rem + 2px);
-        color: #fff;
+        &:hover {
+          color: #fff;
+          text-decoration: underline;
+        }
       }
 
       .input-login {
-        color: #000000 !important;
-        border-radius: 30px;
+        width: 100%;
         height: 50px;
         border: none;
-        padding: 0 20px !important;
+        border-radius: 30px;
+        padding: 0 20px;
+        background: #fff;
+        color: #000;
 
-        &::placeholder {
-          color: #a8a8a8;
-        }
-      }
-
-      .password {
-        padding: 0 !important;
-      }
-
-      .ant-input-affix-wrapper {
         input {
-          color: #000000 !important;
-          border-radius: 30px;
-          height: 50px;
-          border: none;
-          padding: 0 !important;
-          position: absolute;
-          width: 100%;
-          height: 100%;
-          padding: 0 50px 0 20px !important;
+          color: #000;
+          background: #fff;
+        }
 
-          &::placeholder {
-            color: #a8a8a8;
-          }
+        &::placeholder,
+        input::placeholder {
+          color: #767676;
         }
-        svg {
-          position: absolute;
-          right: 20px;
-          scale: 1.2;
-        }
+      }
+
+      .password-eye {
+        color: #555;
+        font-size: 18px;
       }
 
       .button-auth {
         display: flex;
-        gap: 20px;
+        gap: 12px;
         align-items: center;
         justify-content: center;
-        color: #fff;
+        color: #3b2416;
+        font-weight: 500;
         background-color: #e8ba9e;
         height: 50px;
-        outline: none;
         border: none;
         border-radius: 30px;
         transition: box-shadow 0.3s, transform 0.3s;
-
-        .icon-loading {
-          position: absolute;
-          margin-left: 100px;
-
-          svg {
-            scale: 1.2;
-          }
-        }
 
         &:hover {
           background-color: #f3cfb8;
@@ -100,11 +80,7 @@ export const WrapAuthScreen = styled.div`
         &.disable-btn {
           opacity: 0.9;
           background-color: #b9a293;
-          cursor: no-drop;
-
-          &:hover {
-            background-color: #b9a293;
-          }
+          cursor: progress;
         }
       }
     }

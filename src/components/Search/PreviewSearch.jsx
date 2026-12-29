@@ -1,138 +1,62 @@
-import { SpinnerLoading } from "@UI/SpinnerLoading";
 import { RightOutlined } from "@ant-design/icons";
-import { IconSearchDeActive, WrapIconAntdDeActive } from "@assets/icons/icon";
-import { searchUserByName } from "@services/api";
-import { TYPE_STYLE_APP } from "@utils/constant";
-import { searchInputSubs } from "@utils/globalStates/initGlobalState";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
-import { showPopupError } from "@utils/utilities";
 import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { Fragment, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { SpinnerLoading } from "../../UI/SpinnerLoading";
+import { IconSearchDeActive, WrapIconAntdDeActive } from "../../assets/icons/icon";
+import { useWindowSize } from "../../lib/hooks";
+import { notifyError } from "../../lib/notify";
+import { useStyleApp } from "../../store/theme";
+import { searchUsers } from "../../store/users";
 import ItemPreviewUser from "./ItemPreviewUser";
-import PerfectScrollbar from "react-perfect-scrollbar";
 
-function PreviewSearch(props) {
-  const { focusInput, setLoadingSearch, loadingSearch, inputSearch } = props;
-  const {
-    styleApp,
-    styleApp: { type, inputSearch: inputSearchStyle },
-  } = useStyleApp();
-  const {
-    state: { keySearchUser, resultsPreview },
-    setState: setDataSearchUser,
-  } = useSubscription(searchInputSubs, ["keySearchUser", "resultsPreview"]);
+function PreviewSearch({ typed, keyword }) {
+  const { styleApp } = useStyleApp();
   const { isMobile } = useWindowSize();
-  const { infoUser } = useAuthUser();
-
-  const borderStyle = `1px solid ${
-    type === TYPE_STYLE_APP.DARK ? "#323233" : "#D9D9D9"
-  }`;
-
-  /**
-   * Function to handle searching for users based on a provided username.
-   */
-  const handleSearchUser = async () => {
-    try {
-      // Check if keySearchUser exists
-      if (!keySearchUser) return;
-
-      // Search for users based on the username
-      const resSearch = await searchUserByName({ username: keySearchUser });
-
-      // Filter search results to exclude the current user
-      const filteredResults = resSearch.filter(
-        (item) => item?._id !== infoUser._id
-      );
-
-      // Update the search results data
-      setDataSearchUser({
-        resultsPreview: filteredResults,
-      });
-    } catch (error) {
-      showPopupError(error);
-      console.error("===>Error handleSearchUser:", error);
-    } finally {
-      setLoadingSearch(false);
-    }
-  };
+  const [found, setFound] = useState({ keyword: null, ids: [] });
+  const [retry, setRetry] = useState(0);
+  const loading = found.keyword !== typed;
+  const border = `1px solid ${styleApp.type === "dark" ? "#323233" : "#D9D9D9"}`;
 
   useEffect(() => {
-    handleSearchUser();
-  }, [keySearchUser]);
+    if (!keyword) return;
+    let current = true;
+    searchUsers(keyword)
+      .then((ids) => current && setFound({ keyword, ids }))
+      .catch((error) => {
+        if (!current) return;
+        setFound({ keyword, ids: [] });
+        notifyError(error);
+      });
+    return () => {
+      current = false;
+    };
+  }, [keyword, retry]);
 
   return (
     <div
       style={{
-        ...(isMobile ? styleApp : inputSearchStyle),
-        height:
-          inputSearch.trim() && focusInput
-            ? !resultsPreview?.length
-              ? "fit-content"
-              : `calc(100dvh - 200px)`
-            : "0px",
-        ...(inputSearch &&
-          focusInput &&
-          !isMobile && {
-            borderBottom: borderStyle,
-            borderLeft: borderStyle,
-            borderRight: borderStyle,
-            borderBottomLeftRadius: "16px",
-            borderBottomRightRadius: "16px",
-          }),
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
+        ...(isMobile ? { backgroundColor: styleApp.backgroundColor } : styleApp.inputSearch),
+        ...(!isMobile && { borderBottom: border, borderLeft: border, borderRight: border, borderRadius: "0 0 16px 16px" }),
       }}
       className="wrap-preview-search transition-02 none-copy"
     >
-      <PerfectScrollbar>
-        <Flex
-          vertical
-          gap={10}
-          style={{
-            padding: "16px",
-          }}
-        >
-          <Flex
-            className="cursor-pointer"
-            align="center"
-            justify="space-between"
-            gap={8}
-            style={{
-              maxHeight: "67px",
-              boxSizing: "border-box",
-            }}
-          >
-            <Flex align="center" gap={16}>
-              <IconSearchDeActive style={{ scale: "0.7", minWidth: "26px" }} />
-              <span
-                style={{
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
-                }}
-              >{`Search "${inputSearch}"`}</span>
-            </Flex>
-            <WrapIconAntdDeActive style={{ scale: "1.1", minWidth: "26px" }}>
-              <RightOutlined />
-            </WrapIconAntdDeActive>
+      <Flex vertical gap={10} style={{ padding: 16 }}>
+        <button type="button" className="btn-plain search-keyword" onClick={() => setRetry(retry + 1)}>
+          <Flex align="center" gap={16} style={{ minWidth: 0 }}>
+            <IconSearchDeActive style={{ scale: "0.7", minWidth: 26 }} />
+            <span className="ellipsis">{`Search "${typed}"`}</span>
           </Flex>
-          {loadingSearch && <SpinnerLoading />}
+          <WrapIconAntdDeActive style={{ scale: "1.1", minWidth: 26 }}>
+            <RightOutlined />
+          </WrapIconAntdDeActive>
+        </button>
+        {loading && <SpinnerLoading />}
 
-          <Flex vertical gap={16} className="mt-2">
-            {resultsPreview.map((user) => {
-              return (
-                <Fragment key={user?.email}>
-                  <ItemPreviewUser user={user} />
-                </Fragment>
-              );
-            })}
-          </Flex>
+        <Flex vertical gap={16} className="mt-2">
+          {!loading && found.ids.map((id) => <ItemPreviewUser key={id} userId={id} />)}
+          {!loading && !found.ids.length && <div className="text-center muted">No results found.</div>}
         </Flex>
-      </PerfectScrollbar>
+      </Flex>
     </div>
   );
 }

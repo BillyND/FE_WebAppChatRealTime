@@ -1,282 +1,129 @@
 import { CloseCircleOutlined, LoadingOutlined } from "@ant-design/icons";
-import { createPost, updatePost } from "@services/api";
-import { TIME_DELAY_SEARCH_INPUT } from "@utils/constant";
-import { detailPostSubs } from "@utils/globalStates/initGlobalState";
-import { readFileAsDataURL, resizeImage } from "@utils/handleImages";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useDebounce } from "@utils/hooks/useDebounce";
-import { useModal } from "@utils/hooks/useModal";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
-import {
-  isChanged,
-  handleGetListPost,
-  showPopupError,
-  updateCurrentPost,
-} from "@utils/utilities";
-import { Flex, Modal, message } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { useEffect, useRef, useState } from "react";
-import { listPostSubs } from "../../utils/globalStates/initGlobalState";
-import { WrapModalNewPost } from "./StyledPost";
+import { Flex, Modal } from "antd";
+import { useEffect, useRef, useState } from "react";
 import { IconImage } from "../../assets/icons/icon";
+import { useWindowSize } from "../../lib/hooks";
+import { compressImage, sized, uploadImage } from "../../lib/images";
+import { notifyError, notifySuccess } from "../../lib/notify";
+import { createPost, updatePost, usePosts } from "../../store/posts";
+import { useStyleApp } from "../../store/theme";
+import { closeComposer } from "../../store/ui";
+import { placeHolderInputPost } from "./NewPost";
+import { WrapModalNewPost } from "./StyledPost";
 
-function ModalNewPost({ placeHolderInputPost }) {
+/** Mounted only while open, so every opening starts from the current post. */
+function ModalNewPost({ postId }) {
   const { isMobile } = useWindowSize();
   const {
-    state: { MODAL_NEW_POST },
-    closeModal,
-  } = useModal(["MODAL_NEW_POST"]);
-  const {
-    infoUser: { _id: userId, email },
-  } = useAuthUser();
-  const {
-    state: { postHasUpdate = {} },
-  } = useSubscription(detailPostSubs, ["postHasUpdate"]);
-  const { styleApp } = useStyleApp();
-  const { type } = styleApp || {};
-  const { _id: postId, imageUrl = "", description = "" } = postHasUpdate;
-  const [valueInputPost, setValueInputPost] = useState("");
-  const [selectedImage, setSelectedImage] = useState("");
-  const [loadings, setLoadings] = useState({
-    parseFile: false,
-    createPost: false,
-  });
-  const refInputPost = useRef(null);
-  const debounceOpenModal = useDebounce(MODAL_NEW_POST, 100);
-  const disableBtnCreatePost =
-    (!valueInputPost?.trim() && !selectedImage) ||
-    loadings.createPost ||
-    (!isChanged([imageUrl, selectedImage]) &&
-      !isChanged([description.trim(), valueInputPost.trim()]));
-  const refInputImage = useRef(null);
+    styleApp: { type },
+  } = useStyleApp();
+  const [original] = useState(() => (postId ? usePosts.getState().byId[postId] : null));
+  const [description, setDescription] = useState(original?.description || "");
+  /** null: no picture, "keep": the current one, otherwise a new file. */
+  const [picture, setPicture] = useState(original?.image ? "keep" : null);
+  const [preparing, setPreparing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileInput = useRef(null);
+  const textarea = useRef(null);
 
-  const debounceDataUpdate = useDebounce(
-    JSON.stringify(postHasUpdate),
-    TIME_DELAY_SEARCH_INPUT
-  );
+  const preview = picture === "keep" ? sized(original.image.url, 400) : picture?.preview;
+  const changed = !original || description.trim() !== original.description.trim() || (picture === "keep" ? false : Boolean(picture) || Boolean(original.image));
+  const disabled = saving || preparing || (!description.trim() && !picture) || !changed;
 
   useEffect(() => {
-    postId && handleApplyDataUpdate();
-  }, [debounceDataUpdate]);
+    const url = picture?.preview;
+    return () => url && URL.revokeObjectURL(url);
+  }, [picture]);
 
-  useEffect(() => {
-    if (debounceOpenModal) {
-      refInputPost.current.focus();
-    }
-  }, [debounceOpenModal]);
-
-  const handleApplyDataUpdate = () => {
-    const { imageUrl = "", description = "" } = postHasUpdate;
-    setSelectedImage(imageUrl);
-    setValueInputPost(description);
-  };
-
-  const handleUpPost = async () => {
-    setLoadings({ ...loadings, createPost: true });
-
+  const pick = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setPreparing(true);
     try {
-      const dataPost = {
-        userId,
-        description: valueInputPost?.trim(),
-        imageUrl: selectedImage,
-      };
-
-      const [resPost] = await Promise.all([
-        await createPost(dataPost),
-        handleGetListPost({
-          email: listPostSubs.state.emailParamState,
-        }),
-      ]);
-
-      const isSuccess = resPost?.EC === 0;
-
-      isSuccess
-        ? (handleCancel(), message.success(resPost?.message))
-        : message.error(resPost?.message);
+      const { blob } = await compressImage(file);
+      setPicture({ blob, preview: URL.createObjectURL(blob) });
     } catch (error) {
-      showPopupError();
+      notifyError(error);
     } finally {
-      setLoadings({ parseFile: false, createPost: false });
-      handleClearAllDataPost();
+      setPreparing(false);
     }
   };
 
-  const handleEditPost = async () => {
-    setLoadings({ ...loadings, createPost: true });
-
+  const save = async () => {
+    if (disabled) return;
+    setSaving(true);
     try {
-      const dataPost = {
-        userId,
-        description: valueInputPost?.trim(),
-        imageUrl: selectedImage,
-        postId,
-      };
-
-      const resPost = await updatePost(dataPost);
-
-      const isSuccess = resPost?.EC === 0;
-
-      if (isSuccess) {
-        handleCancel();
-
-        updateCurrentPost(
-          {
-            ...postHasUpdate,
-            ...dataPost,
-          },
-          false,
-          { postHasUpdate: {} }
-        );
-
-        message.success(resPost?.message);
-      } else {
-        message.error(resPost?.message);
+      let image = picture === "keep" ? undefined : null;
+      if (picture && picture !== "keep") {
+        picture.ref ??= await uploadImage("post", picture.blob);
+        image = picture.ref;
       }
+      const result = original ? await updatePost(postId, description.trim(), image) : await createPost(description.trim(), image);
+      notifySuccess(result);
+      closeComposer();
     } catch (error) {
-      showPopupError();
-    } finally {
-      setLoadings({ parseFile: false, createPost: false });
-      handleClearAllDataPost();
+      notifyError(error);
+      setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    if (loadings.createPost) return;
-
-    handleClearAllDataPost();
-    closeModal("MODAL_NEW_POST");
-
-    detailPostSubs.state.postHasUpdate = {};
-  };
-
-  const handleClearImage = () => {
-    setSelectedImage(null);
-
-    if (refInputImage.current) {
-      refInputImage.current.value = null;
-    }
-  };
-
-  const handleClearAllDataPost = () => {
-    setValueInputPost("");
-    handleClearImage();
-  };
-
-  const handleFileChange = async (event) => {
-    setLoadings({ ...loadings, parseFile: true });
-    const selectedFile = event.target.files[0];
-
-    if (!selectedFile) {
-      setLoadings({ ...loadings, parseFile: false });
-      return;
-    }
-
-    if (!selectedFile.type.startsWith("image")) {
-      message.error("Please select an image!");
-      setSelectedImage(null);
-      setLoadings({ ...loadings, parseFile: false });
-      return;
-    }
-
-    try {
-      const resizedFile = await resizeImage(selectedFile);
-
-      if (resizedFile.size > 5 * 1024 * 1024) {
-        message.error("Please select an image smaller than 5MB");
-        setSelectedImage(null);
-        setLoadings({ parseFile: false, createPost: false });
-        return;
-      }
-
-      const dataURL = await readFileAsDataURL(resizedFile);
-
-      setSelectedImage(dataURL);
-    } catch (error) {
-      console.error(error);
-      message.error("Image is incorrect, please choose another image!");
-    } finally {
-      setLoadings({ parseFile: false, createPost: false });
-    }
-  };
+  const title = original ? "Update post" : "Create post";
 
   return (
     <Modal
-      zIndex={2000}
+      open
+      zIndex={1100}
       style={{ top: isMobile ? 16 : 40 }}
-      width={isMobile ? 1000 : 500}
-      className={`modal-create-post ${type} none-copy`}
-      title={<span className="">{postId ? "Update" : "Create"} post</span>}
-      open={MODAL_NEW_POST}
-      onCancel={handleCancel}
+      width={isMobile ? "calc(100vw - 32px)" : 500}
+      className={`modal-create-post ${type}`}
+      title={title}
+      onCancel={() => !saving && closeComposer()}
+      afterOpenChange={(open) => open && textarea.current?.focus()}
       footer={
         <Flex justify="end">
-          <span
-            className={`btn-create-post px-3 ${
-              !disableBtnCreatePost ? "enable press-active" : " "
-            }`}
-            onClick={
-              !disableBtnCreatePost
-                ? postId
-                  ? handleEditPost
-                  : handleUpPost
-                : undefined
-            }
-          >
-            {postId ? "Update" : "Post"}
-          </span>
+          <button type="button" className={`btn-create-post px-3 ${disabled ? "" : "enable press-active"}`} onClick={save} disabled={disabled}>
+            {saving && <LoadingOutlined className="mr-2" />}
+            {original ? "Update" : "Post"}
+          </button>
         </Flex>
       }
     >
-      <WrapModalNewPost type-style={type}>
-        {loadings.createPost && (
-          <div className="loading-create-post">
-            <LoadingOutlined />
-          </div>
-        )}
+      <WrapModalNewPost $type={type}>
         <textarea
-          autoComplete="off"
+          ref={textarea}
           maxLength={8000}
-          ref={refInputPost}
-          value={valueInputPost}
-          onChange={(e) => setValueInputPost(e.target.value)}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
           className="input-content-post pt-3"
+          aria-label="Post text"
           placeholder={placeHolderInputPost}
+          disabled={saving}
+          autoFocus
         />
 
         <div className="image-preview">
-          {selectedImage ? (
+          {preview ? (
             <>
-              <img src={selectedImage} loading="lazy" />
-              <CloseCircleOutlined
-                className="icon-clear-image"
-                onClick={handleClearImage}
-              />
+              <img src={preview} alt="Selected picture" />
+              <button type="button" className="btn-plain icon-clear-image" aria-label="Remove picture" disabled={saving} onClick={() => setPicture(null)}>
+                <CloseCircleOutlined />
+              </button>
             </>
           ) : (
-            <label
-              htmlFor="fileInputPost"
-              className="press-active container-upload-image"
-            >
-              <IconImage />
+            <button type="button" className="btn-plain press-active container-upload-image" onClick={() => fileInput.current.click()}>
+              <IconImage aria-hidden="true" />
               <span>Add image</span>
-            </label>
+            </button>
           )}
-          {loadings.parseFile && (
+          {preparing && (
             <div className="loading-upload-image">
-              <LoadingOutlined />
+              <LoadingOutlined aria-label="Preparing picture" />
             </div>
           )}
         </div>
 
-        <input
-          ref={refInputImage}
-          type="file"
-          accept="image/*"
-          id="fileInputPost"
-          style={{ display: "none" }}
-          onChange={handleFileChange}
-        />
+        <input ref={fileInput} type="file" accept="image/*" hidden onChange={pick} />
       </WrapModalNewPost>
     </Modal>
   );

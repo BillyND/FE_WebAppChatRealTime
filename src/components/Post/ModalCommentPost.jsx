@@ -1,149 +1,70 @@
-import BaseModal from "@UI/BaseModal";
-import { SpinnerLoading } from "@UI/SpinnerLoading";
-import { getCommentsInPost } from "@services/api";
-import { SOURCE_IMAGE_SEND } from "@utils/constant";
-import { detailPostSubs } from "@utils/globalStates/initGlobalState";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { showPopupError, updateCurrentPost } from "@utils/utilities";
-import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { Fragment, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import BaseModal from "../../UI/BaseModal";
+import { SpinnerLoading } from "../../UI/SpinnerLoading";
+import { StateMessage } from "../../UI/StateMessage";
+import { notifyError } from "../../lib/notify";
+import { deleteComment, loadComments, usePosts } from "../../store/posts";
+import { DetailComment } from "./DetailComment";
 import DetailPost from "./DetailPost";
-import { DetailComment } from "./DetailtComment";
 import { FooterComment } from "./FooterComment";
-import { IconSend } from "@assets/icons/icon";
 
-export const ButtonSend = ({ disabled, onClick }) => {
-  const handleOnclick = (e) => {
-    !disabled && onClick(e);
-  };
-
-  return (
-    <div
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-      }}
-      onPointerUp={handleOnclick}
-      onTouchEnd={handleOnclick}
-      className={`button-send cursor-pointer ${disabled ? "disabled" : ""}`}
-    >
-      <div className={`icon-send `}>
-        <IconSend />
-      </div>
-    </div>
-  );
-};
-
-function ModalCommentPost(props) {
-  const {
-    openComment,
-    setOpenComment,
-    post: { username },
-    postId,
-    currentAvaUrl,
-  } = props;
-  const {
-    state: { [`post-${postId}`]: post },
-  } = useSubscription(detailPostSubs, [`post-${postId}`]);
-  const { comments, loading, posting, tempComment = "", countComment } = post;
-  const {
-    styleApp: { type },
-  } = useStyleApp();
+function ModalCommentPost({ postId, onClose }) {
+  const post = usePosts((state) => state.byId[postId]);
+  const comments = usePosts((state) => state.comments[postId]);
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const body = useRef(null);
+  const { items = [], status = "loading", nextBefore } = comments || {};
+  const newest = items.at(-1)?.clientId;
+  const lastSeen = useRef(null);
 
   useEffect(() => {
-    openComment && fetchCommentsInPost();
-    detailPostSubs.state.commentEdit = null;
-  }, [openComment]);
+    loadComments(postId);
+  }, [postId]);
 
-  const fetchCommentsInPost = async () => {
-    updateCurrentPost({
-      ...post,
-      loading: true,
-    });
+  // Follow a newly written comment, but do not jump when the list first appears.
+  useEffect(() => {
+    if (lastSeen.current && newest !== lastSeen.current) body.current?.scrollTo({ top: body.current.scrollHeight, behavior: "smooth" });
+    lastSeen.current = newest;
+  }, [newest]);
 
+  const confirmDelete = async () => {
+    setDeleting(true);
     try {
-      const resComments = (await getCommentsInPost(postId)) || [];
-
-      const dataPostUpdate = {
-        ...post,
-        loading: false,
-        comments: resComments,
-      };
-
-      updateCurrentPost(dataPostUpdate);
-    } catch (err) {
-      console.error("===> Error fetchCommentsInPost:", err);
-      showPopupError();
+      await deleteComment(toDelete);
+      setToDelete(null);
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setDeleting(false);
     }
   };
 
+  if (!post) return null;
+
   return (
-    <>
-      {openComment && (
-        <BaseModal
-          width={700}
-          open={openComment}
-          onCancel={() => setOpenComment(false)}
-          title={`Post by ${username}`}
-          footer={<FooterComment postId={postId} openComment={openComment} />}
-          className={`modal-comment-post ${type}`}
-          style={{ top: 20, position: "relative" }}
-          scrollId={postId}
-        >
-          <DetailPost
-            {...props}
-            loop={true}
-            openedComment={false}
-            hasDelete={false}
-          />
-          <hr className="gray mt-3 mb-3" />
+    <BaseModal open width={700} onCancel={onClose} title={`Post by ${post.author.username}`} footer={<FooterComment postId={postId} />} className="modal-comment-post" style={{ top: 20 }} bodyRef={body}>
+      <DetailPost postId={postId} />
+      <hr className="gray mt-3 mb-3" />
 
-          <div className="list-comment mb-2">
-            {comments?.map((comment, index) => {
-              const { _id, avaUrl: avaUrlOfComment } = comment || {};
+      <div className="list-comment mb-2">
+        {nextBefore && (
+          <button type="button" className="btn-plain load-older" onClick={() => loadComments(postId, { older: true })}>
+            View previous comments
+          </button>
+        )}
+        {items.map((comment) => (
+          <DetailComment key={comment.clientId} comment={comment} onDelete={setToDelete} />
+        ))}
+        {!items.length && status === "ready" && <div className="box-no-comment pt-5 pb-5 text-center">No comments yet.</div>}
+        {status === "error" && <StateMessage onRetry={() => loadComments(postId)}>Could not load comments.</StateMessage>}
+      </div>
+      {status === "loading" && <SpinnerLoading className="pb-3" />}
 
-              detailPostSubs.state = {
-                ...detailPostSubs.state,
-                [`comment-${_id}`]: {
-                  ...comment,
-                },
-              };
-
-              return (
-                <Fragment key={`${_id}-${index}`}>
-                  <DetailComment
-                    avaUrlOfComment={avaUrlOfComment}
-                    commentId={_id}
-                    postId={postId}
-                  />
-                </Fragment>
-              );
-            })}
-
-            {!comments.length && !posting && !loading && (
-              <Flex
-                align="center"
-                justify="center"
-                className="box-no-comment pt-5 pb-5"
-              >
-                No comments yet.
-              </Flex>
-            )}
-
-            {posting && (
-              <DetailComment
-                avaUrlOfComment={currentAvaUrl}
-                tempComment={tempComment}
-                posting={posting}
-              />
-            )}
-          </div>
-
-          {loading && <SpinnerLoading className={`pb-3`} />}
-        </BaseModal>
-      )}
-    </>
+      <BaseModal className="modal-delete-comment" title="Delete comments?" open={Boolean(toDelete)} onCancel={() => setToDelete(null)} onOk={confirmDelete} loadingFooter={deleting}>
+        Are you sure you want to delete this comment?
+      </BaseModal>
+    </BaseModal>
   );
 }
 

@@ -1,6 +1,9 @@
-import PopoverCustom from "@UI/PopoverCustom";
-import ToggleSwitch from "@UI/ToggleSwitch";
 import { LoadingOutlined } from "@ant-design/icons";
+import { Flex } from "antd";
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import PopoverCustom from "../../UI/PopoverCustom";
+import ToggleSwitch from "../../UI/ToggleSwitch";
 import {
   IconHomeActive,
   IconHomeDeActive,
@@ -15,115 +18,77 @@ import {
   IconSunlight,
   IconUserActive,
   IconUserDeActive,
-} from "@assets/icons/icon";
-import { postLogout } from "@services/api";
-import { TYPE_STYLE_APP } from "@utils/constant";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { openModalWithOutRender } from "@utils/hooks/useModal";
-import { useStyleApp } from "@utils/hooks/useStyleApp";
-import { useWindowSize } from "@utils/hooks/useWindowSize";
-import { scrollToTopOfElement } from "@utils/utilities";
-import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { Fragment, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { conversationSubs } from "../../utils/globalStates/initGlobalState";
-import { useNavigateCustom } from "../../utils/hooks/useNavigateCustom";
-import {
-  WrapButtonSettings,
-  WrapContentPopoverSettings,
-  WrapControlNav,
-  WrapNavMenu,
-} from "./HomeStyled";
+} from "../../assets/icons/icon";
+import { TYPE_STYLE_APP } from "../../lib/constants";
+import { useWindowSize } from "../../lib/hooks";
+import { notifyError } from "../../lib/notify";
+import { signOut, useAuth } from "../../store/auth";
+import { isUnread, useChat } from "../../store/chat";
+import { useStyleApp } from "../../store/theme";
+import { openComposer } from "../../store/ui";
+import { WrapButtonSettings, WrapContentPopoverSettings, WrapControlNav, WrapNavMenu } from "./HomeStyled";
 import ModalReportProblem from "./ModalReportProblem";
 
-const ButtonSettings = (props) => {
-  const { logout } = useAuthUser();
+const scrollTop = (id) => document.getElementById(id)?.scrollTo({ top: 0, behavior: "smooth" });
+
+function ButtonSettings() {
   const [isHover, setIsHover] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const { styleApp, updateStyleApp } = useStyleApp();
   const { isMobile } = useWindowSize();
-  const [loadingLogout, setLoadingLogout] = useState(false);
+  const light = styleApp.type === TYPE_STYLE_APP.LIGHT;
 
-  const handleToggleStyleLayout = (style) => {
-    updateStyleApp(style ? TYPE_STYLE_APP.LIGHT : TYPE_STYLE_APP.DARK);
+  const logout = async () => {
+    setLeaving(true);
+    try {
+      await signOut();
+    } catch (error) {
+      setLeaving(false);
+      notifyError(error);
+    }
   };
 
-  const handleLogout = async () => {
-    setLoadingLogout(true);
-    await postLogout();
-    setLoadingLogout(false);
-    logout();
-  };
-
-  const data = [
-    {
-      id: "appearance",
-      label: (
-        <Flex align="center" justify="center" gap={10}>
-          <IconMoon className={`icon-style`} />
-          <ToggleSwitch
-            active={styleApp.type === TYPE_STYLE_APP.LIGHT}
-            onToggle={handleToggleStyleLayout}
-          />
-          <IconSunlight className={`icon-style`} />
-        </Flex>
-      ),
-    },
-    {
-      id: "reportProblem",
-      label: "Report problem",
-      onAction: () => openModalWithOutRender("REPORT_PROBLEM"),
-    },
-    {
-      id: "logOut",
-      label: (
+  const menu = (
+    <WrapContentPopoverSettings className="none-copy">
+      <Flex className="item-nav-menu" align="center" justify="center" gap={10}>
+        <IconMoon className="icon-style" aria-hidden="true" />
+        <ToggleSwitch label="Light theme" active={light} onToggle={(on) => updateStyleApp(on ? TYPE_STYLE_APP.LIGHT : TYPE_STYLE_APP.DARK)} />
+        <IconSunlight className="icon-style" aria-hidden="true" />
+      </Flex>
+      <hr className="boundary-line-item" />
+      <button
+        type="button"
+        className="btn-plain item-nav-menu press-active"
+        onClick={() => {
+          setIsOpen(false);
+          setReporting(true);
+        }}
+      >
+        Report problem
+      </button>
+      <hr className="boundary-line-item" />
+      <button type="button" className="btn-plain item-nav-menu press-active" disabled={leaving} onClick={logout}>
         <Flex justify="space-between">
           <span>Log out</span>
-          {loadingLogout && <LoadingOutlined className="spinner-logout" />}
+          {leaving && <LoadingOutlined />}
         </Flex>
-      ),
-      disabled: loadingLogout,
-      onAction: handleLogout,
-    },
-  ];
-
-  const listSettings = (
-    <WrapContentPopoverSettings className="none-copy">
-      {data.map((item, index) => {
-        const { id, disabled, onAction } = item;
-        const isPointer = id !== "appearance";
-
-        return (
-          <Fragment key={`${id}-${index}`}>
-            {index > 0 && <hr className="boundary-line-item" />}
-
-            <div
-              onClick={() => onAction && onAction()}
-              className={`${index > 0 ? "press-active" : ""} item-nav-menu ${
-                disabled ? "disabled" : ""
-              }  ${isPointer ? "cursor-pointer" : ""}`}
-            >
-              {item.label}
-            </div>
-          </Fragment>
-        );
-      })}
+      </button>
     </WrapContentPopoverSettings>
   );
 
   return (
     <>
-      <ModalReportProblem />
-      <PopoverCustom
-        onOpenChange={setIsOpen}
-        content={listSettings}
-        trigger="click"
-        placement="bottomLeft"
-      >
+      <ModalReportProblem open={reporting} onClose={() => setReporting(false)} />
+      <PopoverCustom open={isOpen} onOpenChange={setIsOpen} content={menu} placement="bottomRight">
         <WrapButtonSettings
-          is-mobile={isMobile ? isMobile.toString() : undefined}
-          className="cursor-pointer"
+          as="button"
+          type="button"
+          aria-label="Settings"
+          aria-expanded={isOpen}
+          $mobile={isMobile ? "true" : undefined}
+          className="btn-plain cursor-pointer"
           onMouseEnter={() => setIsHover(true)}
           onMouseLeave={() => setIsHover(false)}
         >
@@ -132,187 +97,103 @@ const ButtonSettings = (props) => {
       </PopoverCustom>
     </>
   );
-};
+}
 
-const ControlMenu = (props) => {
-  const {
-    styleApp: { navMenuStyle, type },
-  } = useStyleApp();
-
-  const isDark = type === TYPE_STYLE_APP.DARK ? "true" : undefined;
-  const { infoUser } = useAuthUser();
+function ControlMenu() {
+  const { styleApp } = useStyleApp();
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const { isMobile, isTablet } = useWindowSize();
+  const userId = useAuth((state) => state.user?.id);
+  const unreadCount = useChat((state) => state.list.filter((c) => isUnread(c, userId)).length);
+  const viewing = new URLSearchParams(search).get("id");
 
-  const { state } = useSubscription(conversationSubs, ["listConversations"]);
-  const { listConversations } = state || {};
-
-  const { _id: userId, email } = infoUser;
-
-  const unreadCount = listConversations.filter(
-    (conversation) => !conversation?.usersRead?.includes(userId)
-  )?.length;
-
-  useEffect(() => {
-    updateTitle(unreadCount);
-  }, [unreadCount, pathname]);
-
-  const updateTitle = (unreadCount) => {
-    document.title = document.title.replace(/\(\d+\)/g, "");
-
-    if (unreadCount) {
-      document.title = `(${unreadCount}) ${document.title}`;
-    }
+  const go = (path, scrollId) => {
+    if (path === pathname + search) scrollTop(scrollId);
+    else navigate(path);
   };
 
-  // Props của component
-  const { handleNavigation } = props;
-
-  const optionIcon = [
-    {
-      key: "home",
-      path: "/",
-      iconActive: <IconHomeActive />,
-      iconDeActive: <IconHomeDeActive />,
-    },
-    {
-      key: "search",
-      path: "/search",
-      iconActive: <IconSearchActive />,
-      iconDeActive: <IconSearchDeActive />,
-    },
-    {
-      key: "post",
-      path: "/post",
-      iconActive: <IconPostDeActive />,
-      iconDeActive: <IconPostDeActive />,
-    },
-    {
-      key: "message",
-      path: "/message",
-      iconActive: <IconMessageActive />,
-      iconDeActive: <IconMessageDeActive />,
-    },
-    {
-      key: "user",
-      path: `/user?email=${email}`,
-      iconActive: <IconUserActive />,
-      iconDeActive: <IconUserDeActive />,
-    },
+  const items = [
+    { label: "Home", active: pathname === "/", icons: [IconHomeActive, IconHomeDeActive], onClick: () => go("/", "home-screen") },
+    { label: "Search", active: pathname === "/search", icons: [IconSearchActive, IconSearchDeActive], onClick: () => go("/search", "list-all-user") },
+    { label: "New post", active: false, icons: [IconPostDeActive, IconPostDeActive], onClick: () => openComposer() },
+    { label: "Messages", active: pathname === "/message", icons: [IconMessageActive, IconMessageDeActive], onClick: () => navigate("/message"), badge: unreadCount },
+    { label: "Profile", active: pathname === "/user" && (!viewing || viewing === userId), icons: [IconUserActive, IconUserDeActive], onClick: () => go("/user", "user-screen") },
   ];
-
-  const isActivePath = (path) => {
-    if (path === "/message") {
-      return pathname.includes("/message");
-    }
-
-    if (search) {
-      return `${pathname}${search}` === path;
-    }
-
-    return pathname === path;
-  };
 
   return (
     <WrapControlNav
-      is-dark={isDark}
-      is-tablet={isTablet ? isTablet.toString() : undefined}
-      is-mobile={isMobile ? isMobile.toString() : undefined}
-      style={isMobile ? navMenuStyle : undefined}
+      as="nav"
+      aria-label="Main"
+      $dark={styleApp.type === TYPE_STYLE_APP.DARK ? "true" : undefined}
+      $tablet={isTablet ? "true" : undefined}
+      $mobile={isMobile ? "true" : undefined}
+      style={isMobile ? styleApp.navMenuStyle : undefined}
       className="group-nav"
     >
       <Flex align="center" justify="center" gap={1}>
-        {optionIcon.map((item, index) => {
-          const { key, path, iconActive, iconDeActive } = item || {};
-          const isActive = isActivePath(path);
-
+        {items.map(({ label, active, icons: [Active, Inactive], onClick, badge }) => {
+          const Icon = active ? Active : Inactive;
           return (
-            <div
-              key={`${key}-${index}`}
-              className="icon-nav cursor-pointer press-active"
-              onClick={() => handleNavigation(path)}
+            <button
+              key={label}
+              type="button"
+              className="btn-plain icon-nav press-active"
+              aria-label={badge ? `${label}, ${badge} unread` : label}
+              aria-current={active ? "page" : undefined}
+              onClick={onClick}
             >
-              <div
-                className={`icon-un-read ${
-                  path === "/message" && !!unreadCount ? "show" : ""
-                }`}
-              >
-                {unreadCount}
-              </div>
-
-              {isActive ? iconActive : iconDeActive}
-            </div>
+              <span className={`icon-un-read ${badge ? "show" : ""}`} aria-hidden="true">
+                {badge || ""}
+              </span>
+              <Icon />
+            </button>
           );
         })}
       </Flex>
     </WrapControlNav>
   );
-};
+}
 
 function NavMenu() {
   const {
     styleApp: { navMenuStyle },
   } = useStyleApp();
   const { isMobile, isTablet } = useWindowSize();
-  const navigate = useNavigateCustom();
-
-  const handleNavigation = (path) => {
-    path !== "/post" && navigate(path);
-    path = path.replace(/\?.*$/, "");
-
-    switch (path) {
-      case "/": {
-        scrollToTopOfElement("home-screen");
-        break;
-      }
-
-      case "/post": {
-        openModalWithOutRender("MODAL_NEW_POST");
-        break;
-      }
-
-      case "/user": {
-        scrollToTopOfElement("user-screen");
-        break;
-      }
-      case "/search": {
-        scrollToTopOfElement("list-all-user");
-        break;
-      }
-
-      default:
-        break;
-    }
-  };
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   return (
     <>
-      {isMobile && <ControlMenu handleNavigation={handleNavigation} />}
+      {isMobile && <ControlMenu />}
       <WrapNavMenu
+        as="header"
         style={navMenuStyle}
-        background-color={navMenuStyle.backgroundColor}
-        color={navMenuStyle.backgroundColor}
-        is-mobile={isMobile ? isMobile.toString() : undefined}
-        is-tablet={isTablet ? isTablet.toString() : undefined}
+        $background={navMenuStyle.backgroundColor}
+        $mobile={isMobile ? "true" : undefined}
+        $tablet={isTablet ? "true" : undefined}
         className="none-copy"
       >
         <div className="group-nav-menu">
           <Flex align="center" justify="center" className="group-nav">
-            <div
-              className="icon-logo cursor-pointer transition-03"
-              onClick={() => handleNavigation("/")}
+            <button
+              type="button"
+              aria-label="Home"
+              className="btn-plain icon-logo cursor-pointer transition-03"
+              onClick={() => (pathname === "/" ? scrollTop("home-screen") : navigate("/"))}
             >
               <IconLogo />
-            </div>
+            </button>
           </Flex>
 
-          {!isMobile && <ControlMenu handleNavigation={handleNavigation} />}
+          {!isMobile && <ControlMenu />}
 
+          {/* On phones the button floats over the bar, so the logo stays centred. */}
           {isMobile ? (
-            <ButtonSettings handleNavigation={handleNavigation} />
+            <ButtonSettings />
           ) : (
-            <Flex align="center" justify="center" className="group-nav pr-3">
-              <ButtonSettings handleNavigation={handleNavigation} />
+            <Flex align="center" justify="center" className="group-nav">
+              <ButtonSettings />
             </Flex>
           )}
         </div>

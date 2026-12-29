@@ -1,101 +1,62 @@
-import BaseModal from "@UI/BaseModal";
-import { deletePost } from "@services/api";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useModal } from "@utils/hooks/useModal";
-import { updateCurrentPost } from "@utils/utilities";
-import { useSubscription } from "global-state-hook";
-import React, { Fragment } from "react";
-import { listPostSubs } from "../../utils/globalStates/initGlobalState";
+import { Fragment, Suspense, lazy, useState } from "react";
+import BaseModal from "../../UI/BaseModal";
+import { SpinnerLoading } from "../../UI/SpinnerLoading";
+import { StateMessage } from "../../UI/StateMessage";
+import { useReach } from "../../lib/hooks";
+import { notifyError } from "../../lib/notify";
+import { deletePost, emptyFeed, loadFeed, usePosts } from "../../store/posts";
 import DetailPost from "./DetailPost";
 import { WrapListPost } from "./StyledPost";
-import { handleGetListPost, limitFetchPost } from "../../utils/utilities";
 
-const ModalDeletePost = (props) => {
-  const { email, loading, listPost, setStateListPost, keyListPost } = props;
-  const { state: modalState, closeModal } = useModal(["CONFIRM_DELETE_POST"]);
-  const {
-    state: { postIdDelete },
-  } = useSubscription(listPostSubs, ["postIdDelete"]);
+const ModalCommentPost = lazy(() => import("./ModalCommentPost"));
 
-  const handleConfirmDeletePost = async () => {
-    setStateListPost({
-      loading: true,
-    });
+function ListPost({ feedKey, empty }) {
+  const feed = usePosts((state) => state.feeds[feedKey] || emptyFeed);
+  const hidden = usePosts((state) => state.hidden);
+  const [commenting, setCommenting] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const more = useReach(() => loadFeed(feedKey, { more: true }), Boolean(feed.cursor) && feed.status === "ready");
+  const ids = feed.ids.filter((id) => !hidden[id]);
 
-    const filterDeleted =
-      listPost.filter((item) => item._id !== postIdDelete) || [];
-
-    await deletePost(postIdDelete)
-      .then(() => {
-        setStateListPost({
-          [keyListPost]: filterDeleted,
-        });
-      })
-      .finally(() => {
-        setStateListPost({
-          loading: false,
-        });
-        closeModal("CONFIRM_DELETE_POST");
-        filterDeleted.length < limitFetchPost &&
-          typeof handleGetListPost === "function" &&
-          handleGetListPost({ email });
-      });
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await deletePost(toDelete);
+      setToDelete(null);
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setDeleting(false);
+    }
   };
-  return (
-    <BaseModal
-      className="modal-delete-post"
-      open={modalState["CONFIRM_DELETE_POST"]}
-      onCancel={() => closeModal("CONFIRM_DELETE_POST")}
-      onOk={handleConfirmDeletePost}
-      title="Delete post?"
-      loadingFooter={loading}
-    >
-      Post will be permanently deleted. Do you agree?
-    </BaseModal>
-  );
-};
-
-function ListPost(props) {
-  const {
-    state: { listHidden },
-  } = useSubscription(listPostSubs, ["listHidden"]);
-  const { listPost } = props;
-  const { infoUser } = useAuthUser();
-
-  console.log("===>listHidden:", listHidden);
-
-  const listPostWithOutHidden = listPost?.filter(
-    (post) => !listHidden?.includes(post?._id)
-  );
 
   return (
     <WrapListPost>
       <div className="list-post-container">
-        {listPostWithOutHidden?.map((post = {}) => {
-          const { _id: postId, comments, countComment } = post;
-          const isAuthorOfPost = post.userId === infoUser._id;
-
-          updateCurrentPost(
-            {
-              ...post,
-              comments: [],
-              loading: false,
-              countComment:
-                Number(comments) || Number(countComment) || comments.length,
-            },
-            true
-          );
-
-          return (
-            <Fragment key={postId}>
-              <hr className="gray" />
-              <DetailPost postId={postId} isAuthorOfPost={isAuthorOfPost} />
-            </Fragment>
-          );
-        })}
+        {ids.map((id) => (
+          <Fragment key={id}>
+            <hr className="gray" />
+            <DetailPost postId={id} onComment={setCommenting} onDelete={setToDelete} />
+          </Fragment>
+        ))}
       </div>
 
-      <ModalDeletePost {...props} />
+      {!ids.length && feed.status === "ready" && !feed.cursor && (typeof empty === "string" ? <StateMessage>{empty}</StateMessage> : empty)}
+      {feed.status === "error" && (
+        <StateMessage onRetry={() => loadFeed(feedKey, { more: feed.ids.length > 0 })}>Could not load posts.</StateMessage>
+      )}
+      {(feed.status === "loading" || feed.status === "idle") && <SpinnerLoading />}
+      <div ref={more} className="reach" />
+
+      {commenting && (
+        <Suspense fallback={null}>
+          <ModalCommentPost postId={commenting} onClose={() => setCommenting(null)} />
+        </Suspense>
+      )}
+      <BaseModal className="modal-delete-post" title="Delete post?" open={Boolean(toDelete)} onCancel={() => setToDelete(null)} onOk={confirmDelete} loadingFooter={deleting}>
+        Post will be permanently deleted. Do you agree?
+      </BaseModal>
     </WrapListPost>
   );
 }

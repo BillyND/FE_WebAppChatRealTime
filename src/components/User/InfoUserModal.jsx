@@ -1,37 +1,13 @@
-import BaseModal from "@UI/BaseModal";
-import { UserThumbnail } from "@UI/UserThumbnail";
 import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React from "react";
-import { listPostSubs } from "../../utils/globalStates/initGlobalState";
-import { formatDateToMonthYear } from "../../utils/utilities";
+import BaseModal from "../../UI/BaseModal";
 import SeparatingLine from "../../UI/SeparatingLine";
+import { UserThumbnail } from "../../UI/UserThumbnail";
+import { formatMonthYear } from "../../lib/format";
 
-function InfoUserModal(props) {
-  const {
-    state: { currentUser },
-  } = useSubscription(listPostSubs, ["currentUser"]);
-  const { avaUrl, username, email, showPreview, createdAt } = currentUser || {};
-
-  const handleClosePreview = () => {
-    listPostSubs.updateState({
-      currentUser: {
-        ...currentUser,
-        showPreview: false,
-      },
-    });
-  };
-
+function InfoUserModal({ user, onClose }) {
+  const { avaUrl, username, email, createdAt } = user;
   return (
-    <BaseModal
-      className="modal-delete-post"
-      open={showPreview}
-      onCancel={handleClosePreview}
-      onOk={() => {}}
-      hiddenClose={true}
-      footer={<></>}
-      width={400}
-    >
+    <BaseModal className="modal-delete-post" open onCancel={onClose} footer={null} width={400} aria-label={`About ${username}`}>
       <Flex vertical className="pt-4 pb-4 px-2" gap={8}>
         <Flex justify="space-between" gap={16}>
           <Flex vertical gap={8} style={{ width: "100%" }}>
@@ -39,24 +15,22 @@ function InfoUserModal(props) {
               <b>Name</b>
               <span>{username}</span>
             </Flex>
-
-            <SeparatingLine height={1} />
-            <Flex vertical>
-              <b>Email</b>
-              <span>{email}</span>
-            </Flex>
-
-            <SeparatingLine height={1} />
+            <SeparatingLine />
+            {email && (
+              <>
+                <Flex vertical>
+                  <b>Email</b>
+                  <span>{email}</span>
+                </Flex>
+                <SeparatingLine />
+              </>
+            )}
           </Flex>
-
           <UserThumbnail avaUrl={avaUrl} size={55} />
         </Flex>
-
-        <Flex justify="space-between" gap={16}>
-          <Flex vertical>
-            <b>Time to join</b>
-            <span>{formatDateToMonthYear(createdAt)}</span>
-          </Flex>
+        <Flex vertical>
+          <b>Time to join</b>
+          <span>{formatMonthYear(createdAt)}</span>
         </Flex>
       </Flex>
     </BaseModal>

@@ -1,87 +1,30 @@
-import { SpinnerLoading } from "@UI/SpinnerLoading";
-import { getUser } from "@services/api";
-import { searchInputSubs } from "@utils/globalStates/initGlobalState";
-import { useAuthUser } from "@utils/hooks/useAuthUser";
-import { useScrollToBottom } from "@utils/hooks/useScrollBottom";
-import { showPopupError } from "@utils/utilities";
 import { Flex } from "antd";
-import { useSubscription } from "global-state-hook";
-import React, { Fragment, useEffect, useRef, useState } from "react";
-import PerfectScrollbar from "react-perfect-scrollbar";
+import { useEffect } from "react";
+import { SpinnerLoading } from "../../UI/SpinnerLoading";
+import { StateMessage } from "../../UI/StateMessage";
+import { useReach } from "../../lib/hooks";
+import { loadAllUsers, useUsers } from "../../store/users";
 import ItemPreviewUser from "./ItemPreviewUser";
 
-/**
- * Functional component to display a list of all users.
- * @param {object} props - Props for the ListAllUsers component.
- */
-export default function ListAllUsers(props) {
-  const {
-    state: { results, next },
-    setState: setDataSearchUser,
-  } = useSubscription(searchInputSubs, ["keySearchUser", "results"]);
-
-  const [loadingFetch, setLoadingFetch] = useState(false);
-  const { infoUser } = useAuthUser();
-  const scrollContainerRef = useRef();
-  const { isBottom } = useScrollToBottom(scrollContainerRef);
+export default function ListAllUsers() {
+  const { ids, cursor, status } = useUsers((state) => state.all);
+  const more = useReach(() => loadAllUsers({ more: true }), Boolean(cursor) && status === "ready");
 
   useEffect(() => {
-    if (isBottom && next) {
-      handleGetUser(next);
-    }
-  }, [isBottom]);
-
-  useEffect(() => {
-    handleGetUser(next);
+    loadAllUsers();
   }, []);
 
-  /**
-   * Function to fetch more users when scrolling to bottom.
-   * @param {object} next - Next page details for user retrieval.
-   */
-  const handleGetUser = async (currentNext) => {
-    const { page, limit } = currentNext || {};
-
-    if (!currentNext) return;
-
-    setLoadingFetch(true);
-    try {
-      const resGetUser = await getUser(page, limit);
-      const { next, results: resResult } = resGetUser;
-
-      const finalResultUser = (
-        currentNext ? [...results, ...resResult] : [...resResult, ...results]
-      ).filter((user) => user?._id !== infoUser?._id);
-
-      setDataSearchUser({
-        next: currentNext ? next : currentNext,
-        results: finalResultUser,
-      });
-    } catch (error) {
-      showPopupError(error);
-    } finally {
-      setLoadingFetch(false);
-    }
-  };
-
   return (
-    <div
-      ref={scrollContainerRef}
-      className={`wrap-list-all-user pl-2 ${next && "pb-3"}`}
-      id="list-all-user"
-    >
+    <div className="wrap-list-all-user pl-2 pb-3" id="list-all-user">
       <Flex vertical gap={16}>
-        {results.map((user) => (
-          <Fragment key={user?.email}>
-            <ItemPreviewUser user={user} />
-          </Fragment>
+        {ids.map((id) => (
+          <ItemPreviewUser key={id} userId={id} />
         ))}
-        <span>
-          <hr className="gray ml-5" />
-        </span>
-        {next && (
-          <SpinnerLoading style={{ opacity: loadingFetch ? "1" : "0" }} />
-        )}
+        {ids.length > 0 && <hr className="gray ml-5" />}
+        {!ids.length && status === "ready" && <StateMessage>No other people here yet.</StateMessage>}
+        {status === "error" && <StateMessage onRetry={() => loadAllUsers({ more: ids.length > 0 })}>Could not load people.</StateMessage>}
+        {(status === "loading" || status === "idle") && <SpinnerLoading />}
+        <div ref={more} className="reach" />
       </Flex>
     </div>
   );

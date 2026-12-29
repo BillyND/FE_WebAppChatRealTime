@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { TYPE_STYLE_APP } from "@utils/constant";
+import { TYPE_STYLE_APP } from "../../lib/constants";
 
 export const WrapModalNewPost = styled.div`
   .loading-create-post {
@@ -23,7 +23,7 @@ export const WrapModalNewPost = styled.div`
     display: flex;
     justify-content: center;
     background-color: ${(p) =>
-      p?.["type-style"] === TYPE_STYLE_APP.DARK ? "#72727217" : "#e9e9e9"};
+      p.$type === TYPE_STYLE_APP.DARK ? "#72727217" : "#e9e9e9"};
     border-radius: 8px;
     margin: auto;
     padding: 16px;
@@ -31,6 +31,10 @@ export const WrapModalNewPost = styled.div`
     align-items: center;
     position: relative;
     color: gray;
+    .icon-clear-image {
+      position: absolute;
+    }
+
     img {
       min-width: 100px;
       max-width: 200px;
@@ -73,24 +77,14 @@ export const WrapModalNewPost = styled.div`
     align-items: center;
     font-size: 16px;
     gap: 8px;
-    opacity: 0.4;
+    opacity: 0.6;
     transition: 0.2s;
     cursor: pointer;
     margin: 0 !important;
-    color: black;
+    color: inherit;
 
     &:hover {
       opacity: 1;
-    }
-
-    .upload-image {
-      background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAAAAAA7VNdtAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAACYktHRAD/h4/MvwAAAAd0SU1FB+cLDg44FFdBgjQAAAMISURBVEjHY/hPMmAgTtnfD79J1PKxwiT5MaaWX1/RwS+43BImBoYmdC0XG3zt0ICt31aYqhYGBoaEfyhafk6SZsACNB5CVbViapnIgU0Hg+BFnFougO1gZkEBzMzsyV+Bkv/+/YM47C+IBdNSDxThLVixGhWs2vnh///3/Qnx8YlGQAUq8UBQ/xii5acPUCT/339soB3Nrcm/wVq+2gFdtRyrjj/BaFpMP4C1fLEFalmJPRJncqLoYKr6i6Hl9uKOyYe/I7T82NDa2truBlRt1NLa2rL44380LT8mKjIyMPBF3cbioyTk2Edo6WWD2O/0HFULRrzAtdyQh7m5h1gtC0Gu8tMCyrt/x9CSiFVLB1DG799KFgYG3bcoWjYAw20CVr9MBmrRWpkKJC0+oWj5MTO4/QNWLQd5gapZQH7JwojT//8/nb6LqeVrGNT34kcxI/VdDL/yesxAvuUC1iExH0s62AGMAK+fGFr+v+z30DXPPoGu/Oen188nMzMw2HzB1PL///c3H5EV/3p6Ymljsq+Ftqoo0HpbrFqQwfsjnYHq/EyIVElAy+8LzZZ8aEkfr5Zf++PEkRM9Jx83AS3nE/mhilklTCPKp67cc7qTGZ+Wz32yEPW85kVrrr3/AxZcjaFlNULHvUhmsAbVogPvEaIrMbRMvn3x4vUHr778/X/BGlLudd5HcSuGFgYRSSEhCUVtu5hKPZAGgaJ7aCGIqQUViC7BiCRCWjidZzwlqIVLREpKmA9RNjPpT32LXwtTx7WbNy+d3DGvJkiDG6rJcc8/fFoQgfz72d5ac4htwm1f8GlBif23m0J4wZVBwgtitQBz+3YXcAoOeoZVC6gYZ8Ioxt+1CoP0hL2D8pcDjbD7+h+pssj7ixET29RBeooh1fffPCDbB5aRwVUSTz56lbR6bT47UIK7cS2QvSKfB8hu+A/TckEKS8XHwszCyggSZwRzQCzpC3At/ydgr17RAAekwMRbiaMC6Uk/kbQAmwqNPnZ4gU8jrEbH1yDB0TohsqWEDOijBQBNglRFeu5uOgAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyMy0xMS0xNFQxNDo1NjoxNCswMDowMM3shAAAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjMtMTEtMTRUMTQ6NTY6MTQrMDA6MDC8sTy8AAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDIzLTExLTE0VDE0OjU2OjIwKzAwOjAwkWQ+kwAAAABJRU5ErkJggg==");
-      background-repeat: no-repeat;
-      background-size: contain;
-      width: 40px;
-      height: 40px;
-      border-radius: 8px;
-      margin: 0 !important;
     }
   }
 
@@ -100,7 +94,7 @@ export const WrapModalNewPost = styled.div`
     border: none;
     outline: none;
     resize: none;
-    color: #fff;
+    color: inherit;
     height: 200px;
     font-size: 16px;
 
@@ -112,15 +106,16 @@ export const WrapModalNewPost = styled.div`
 
 export const WrapCreateNewPost = styled.div`
   .button-post {
-    padding: 6px 16px;
+    border: none;
+    padding: 6px 16px !important;
     border-radius: 250px;
     font-weight: 500;
     background-color: #9191912b;
-    color: ${(props) => props?.["background-color"]};
   }
 
   .placeholder-create-post {
-    width: 100%;
+    flex: 1;
+    text-align: left;
     cursor: text;
     color: #999999;
     height: 100%;
@@ -132,7 +127,7 @@ export const WrapDetailPost = styled.div`
   border-radius: 8px;
   gap: 8px;
   display: grid;
-  padding: ${(p) => (p?.["is-mobile"] ? "0 12px" : "0")};
+  padding: ${(p) => (p.$mobile ? "0 12px" : "0")};
 
   .header {
     display: flex;
@@ -150,11 +145,20 @@ export const WrapDetailPost = styled.div`
     }
   }
 
+  .time-post {
+    white-space: nowrap;
+  }
+
   .image {
+    .image-button {
+      width: 100%;
+    }
+
     .img-post {
+      height: auto;
       border-radius: 8px;
       max-width: 100%;
-      width: ${(p) => (p?.["is-mobile"] ? "100%" : "70%")};
+      width: ${(p) => (p.$mobile ? "100%" : "70%")};
     }
   }
 

@@ -1,9 +1,9 @@
 import styled from "styled-components";
-import { TYPE_STYLE_APP } from "@utils/constant";
+import { TYPE_STYLE_APP } from "../../lib/constants";
 
 export const WrapSearchScreen = styled.div`
   padding: 0 16px;
-  height: 100vh;
+  height: 100dvh;
   padding-top: 80px !important;
   font-weight: 400 !important;
   max-width: 600px;
@@ -15,7 +15,7 @@ export const WrapSearchScreen = styled.div`
     width: 100%;
     border: 1px solid
       ${(p) =>
-        p?.["type-style"] === TYPE_STYLE_APP.DARK ? "#323233" : "#D9D9D9"};
+        p.$type === TYPE_STYLE_APP.DARK ? "#323233" : "#D9D9D9"};
     display: flex;
     align-items: center;
     border-radius: 16px;
@@ -25,7 +25,7 @@ export const WrapSearchScreen = styled.div`
     .prefix-input-search {
       height: fit-content;
       width: fit-content;
-      padding: ${(p) => (p?.["is-mobile"] ? "0px" : "8px")};
+      padding: ${(p) => (p.$mobile ? "0px" : "8px")};
     }
 
     .suffix-input-search {
@@ -37,13 +37,13 @@ export const WrapSearchScreen = styled.div`
       align-items: center;
       svg {
         fill: ${(p) =>
-          p?.["type-style"] === TYPE_STYLE_APP.DARK ? "#000000" : "#fff"};
+          p.$type === TYPE_STYLE_APP.DARK ? "#000000" : "#fff"};
       }
     }
 
     .input-search {
       width: 100%;
-      height: ${(p) => (p?.["is-mobile"] ? "20px" : "36px")};
+      height: ${(p) => (p.$mobile ? "20px" : "36px")};
       border: none;
       outline: none;
     }
@@ -52,14 +52,16 @@ export const WrapSearchScreen = styled.div`
   .wrap-preview-search {
     z-index: 1000 !important;
     box-shadow: ${(p) =>
-      p?.["is-mobile"]
+      p.$mobile
         ? "0"
         : "rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, rgba(0, 0, 0, 0.05) 0px 4px 6px -2px"};
     position: absolute;
     right: 0;
     left: 0;
-    top: 60px;
-    word-break: break-all;
+    top: 100%;
+    max-height: calc(100dvh - 220px);
+    overflow-y: auto;
+    word-break: break-word;
 
     * {
       overflow-x: hidden;
@@ -73,7 +75,7 @@ export const WrapSearchScreen = styled.div`
 
   .wrap-list-all-user {
     height: ${(p) =>
-      p?.["is-mobile"] ? "calc(100dvh - 200px)" : "calc(100vh - 160px)"};
+      p.$mobile ? "calc(100dvh - 200px)" : "calc(100dvh - 160px)"};
     overflow-y: scroll;
   }
 
