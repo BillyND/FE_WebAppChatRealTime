@@ -70,4 +70,10 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/** For routes that answer signed-in and signed-out visitors alike. */
+export const optionalAuth: RequestHandler = async (req, res, next) => {
+  res.locals.auth = await authenticate(req, res);
+  next();
+};
+
 export const auth = (res: Response) => res.locals.auth as Auth;

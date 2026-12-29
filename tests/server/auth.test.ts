@@ -74,7 +74,8 @@ describe("register and login", () => {
     const cookie = user.cookie;
     expect((await user.post("/api/auth/logout")).status).toBe(200);
     user.cookie = cookie;
-    expect((await user.get("/api/auth/me")).status).toBe(401);
+    expect((await user.get("/api/auth/me")).body).toEqual({ user: null });
+    expect((await user.get("/api/users")).status).toBe(401);
   });
 });
 
@@ -90,7 +91,8 @@ describe("request protection", () => {
 
   it("sends security headers and hides internals", async () => {
     const guest = new Client(server.url);
-    const res = await guest.get("/api/auth/me?emailAuthor=1");
+    // The old API let this query parameter skip the sign-in check.
+    const res = await guest.get("/api/users?emailAuthor=1");
     expect(res.status).toBe(401);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("x-powered-by")).toBeNull();
@@ -143,7 +145,7 @@ describe("password reset", () => {
 
     const token = linkFrom(smtp.messages[0]!.raw);
     expect((await guest.post("/api/auth/reset-password", { token, password: "a brand new password" })).status).toBe(200);
-    expect((await user.get("/api/auth/me")).status).toBe(401);
+    expect((await user.get("/api/auth/me")).body.user).toBeNull();
     expect((await guest.post("/api/auth/reset-password", { token, password: "another password 1" })).status).toBe(400);
     expect((await guest.post("/api/auth/login", { email: user.email, password: "a brand new password" })).status).toBe(200);
   });

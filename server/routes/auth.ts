@@ -3,10 +3,10 @@ import { Router } from "express";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { fakeVerify, hashPassword, needsRehash, verifyPassword } from "../auth/password.js";
-import { auth, createSession, destroySession, newToken, requireAuth, sha256 } from "../auth/session.js";
+import { auth, createSession, destroySession, newToken, optionalAuth, requireAuth, sha256 } from "../auth/session.js";
 import { config } from "../config.js";
 import { database, type UserDoc } from "../db.js";
-import { HttpError, badRequest, isDuplicate, unauthorized } from "../http/errors.js";
+import { HttpError, badRequest, isDuplicate } from "../http/errors.js";
 import { clientIp, rateLimit } from "../http/rate-limit.js";
 import { email, parse, password } from "../http/validate.js";
 import { notify } from "../realtime/events.js";
@@ -87,11 +87,12 @@ authRoutes.post("/logout", requireAuth, async (req, res) => {
   res.json({ message: "Logout successfully" });
 });
 
-authRoutes.get("/me", requireAuth, async (_req, res) => {
+// Not being signed in is a normal answer here, not an error.
+authRoutes.get("/me", optionalAuth, async (_req, res) => {
+  const current = auth(res);
   const { c } = await database();
-  const user = await c.users.findOne({ _id: auth(res).userId });
-  if (!user) throw unauthorized();
-  res.json({ user: me(user) });
+  const user = current && (await c.users.findOne({ _id: current.userId }));
+  res.json({ user: user ? me(user) : null });
 });
 
 const RESET_MINUTES = 30;
