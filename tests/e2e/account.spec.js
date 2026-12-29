@@ -48,6 +48,7 @@ test("forgot password: the mailed link sets a new password", async ({ person }) 
   const { page, email, context } = await person("forgot", { signedIn: false });
   await page.goto("/login");
   await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Forgot password" })).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "SEND RESET LINK" }).click();
   await expect(page.getByRole("status").filter({ hasText: "reset link is on its way" })).toBeVisible();
