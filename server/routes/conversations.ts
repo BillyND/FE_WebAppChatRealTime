@@ -150,15 +150,13 @@ conversations.post("/with/:userId/messages", async (req, res) => {
     return { conversation: stored, message };
   };
 
+  // A repeat is rare, so nothing is looked up in advance: the unique index refuses it.
   const transaction = () => client.withSession((session) => session.withTransaction(write));
-  let result = await alreadySent();
-  if (!result) {
-    result = await transaction().catch(async (error) => {
-      if (!isDuplicate(error)) throw error;
-      // Either this send raced with its own retry, or two first messages created the conversation at once.
-      return (await alreadySent()) ?? transaction();
-    });
-  }
+  const result = await transaction().catch(async (error) => {
+    if (!isDuplicate(error)) throw error;
+    // Either this is a retry of a stored message, or two first messages created the conversation at once.
+    return (await alreadySent()) ?? transaction();
+  });
   res.status(201).json({ message: view.message(result.message), conversation: { ...view.conversation(result.conversation), peer: peer.card } });
 });
 
@@ -190,9 +188,11 @@ conversations.post("/with/:userId/typing", async (req, res) => {
   const { typing } = parse(z.object({ typing: z.boolean() }), req.body);
   const peer = objectId(req.params.userId, "User");
   const key = `${viewer}:${peer}`;
-  if (typing && Date.now() - (lastTyping.get(key) ?? 0) < 1_000) return void res.status(204).end();
+  // Start and stop are throttled separately, so a stop right after a start still goes through.
+  const slot = `${key}:${typing}`;
+  if (Date.now() - (lastTyping.get(slot) ?? 0) < 1_000) return void res.status(204).end();
   if (lastTyping.size > 5_000) lastTyping.clear();
-  lastTyping.set(key, Date.now());
+  lastTyping.set(slot, Date.now());
   const { c } = await database();
   // Only within an existing conversation, so strangers cannot be pinged.
   if (await c.conversations.countDocuments({ key: pairKey(viewer, peer) }, { limit: 1 })) {
