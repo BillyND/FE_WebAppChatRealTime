@@ -19,7 +19,7 @@ function ItemPreviewUser({ userId }) {
       <hr className="gray ml-5" />
       <Flex justify="space-between" align="center" gap={12}>
         <Link className="user-link" to={`/user?id=${user.id}`}>
-          <UserThumbnail avaUrl={user.avaUrl} />
+          <UserThumbnail user={user} />
           <Flex vertical gap={8} style={{ minWidth: 0 }}>
             <span className="user-namer">{user.username}</span>
             {user.about && <span className="user-about ellipsis">{user.about}</span>}

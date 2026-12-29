@@ -124,7 +124,7 @@ function MessageList({ peerId, thread }) {
     if (message === seen) {
       return (
         <Flex className="mx-2 px-1 mt-1" justify="end" title={`Seen by ${peer.username}`}>
-          <UserThumbnail avaUrl={peer.avaUrl} size={16} alt={`Seen by ${peer.username}`} />
+          <UserThumbnail user={peer} size={16} alt={`Seen by ${peer.username}`} />
         </Flex>
       );
     }

@@ -7,11 +7,11 @@ import { WrapCreateNewPost } from "./StyledPost";
 export const placeHolderInputPost = "What are you thinking?";
 
 function NewPost() {
-  const avaUrl = useAuth((state) => state.user?.avaUrl);
+  const me = useAuth((state) => state.user);
   return (
     <WrapCreateNewPost className="none-copy pt-3 px-3">
       <Flex align="center" gap={16}>
-        <UserThumbnail avaUrl={avaUrl} />
+        <UserThumbnail user={me} />
         <button type="button" className="btn-plain placeholder-create-post" onClick={() => openComposer()}>
           {placeHolderInputPost}
         </button>

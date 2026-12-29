@@ -5,7 +5,7 @@ import { UserThumbnail } from "../../UI/UserThumbnail";
 import { formatMonthYear } from "../../lib/format";
 
 function InfoUserModal({ user, onClose }) {
-  const { avaUrl, username, email, createdAt } = user;
+  const { username, email, createdAt } = user;
   return (
     <BaseModal className="modal-delete-post" open onCancel={onClose} footer={null} width={400} aria-label={`About ${username}`}>
       <Flex vertical className="pt-4 pb-4 px-2" gap={8}>
@@ -26,7 +26,7 @@ function InfoUserModal({ user, onClose }) {
               </>
             )}
           </Flex>
-          <UserThumbnail avaUrl={avaUrl} size={55} />
+          <UserThumbnail user={user} size={55} />
         </Flex>
         <Flex vertical>
           <b>Time to join</b>

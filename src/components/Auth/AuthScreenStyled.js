@@ -9,8 +9,12 @@ export const WrapAuthScreen = styled.div`
   background-position: center;
   color: #fff;
 
+  .login-logo {
+    justify-self: center;
+  }
+
   .login-container {
-    padding: 20vh 0 40px;
+    padding: 14vh 0 40px;
     display: grid;
 
     .login-content {

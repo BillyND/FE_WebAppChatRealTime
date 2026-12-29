@@ -1,6 +1,5 @@
 import { api } from "./api";
 
-export const DEFAULT_AVATAR = "/default-avatar.webp";
 const MAX_INPUT = 20 * 1024 * 1024;
 const MAX_UPLOAD = 5 * 1024 * 1024;
 

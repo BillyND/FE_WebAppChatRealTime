@@ -92,7 +92,7 @@ function EditProfileModal({ onClose }) {
               <SeparatingLine />
             </Flex>
             <button type="button" className="btn-plain press-active label-input-avatar" aria-label="Change picture" onClick={() => fileInput.current.click()}>
-              {preparing ? <LoadingOutlined /> : <UserThumbnail avaUrl={picture?.preview || user.avaUrl} size={55} />}
+              {preparing ? <LoadingOutlined /> : <UserThumbnail user={user} src={picture?.preview} size={55} />}
             </button>
             <input ref={fileInput} type="file" accept="image/*" hidden onChange={pick} />
           </Flex>

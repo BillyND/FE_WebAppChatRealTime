@@ -67,7 +67,7 @@ function ConversationHeader({ peerId, peer, color = OPTIONS_STYLE_CONVERSATION[0
             </button>
           )}
           <Link className="ava-user-conversation" to={profile} aria-label={`Profile of ${peer.username}`}>
-            <UserThumbnail avaUrl={peer.avaUrl} size={35} />
+            <UserThumbnail user={peer} size={35} />
             {isOnline && <span className="icon-online" />}
           </Link>
           <Flex vertical style={{ minWidth: 0 }}>

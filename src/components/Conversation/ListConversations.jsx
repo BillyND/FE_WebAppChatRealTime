@@ -32,7 +32,7 @@ function ConversationItem({ conversation, selected, onSelect }) {
     <button type="button" className={`btn-plain item-preview-conversation p-2 pr-3 ${selected ? "selected" : ""}`} aria-current={selected || undefined} onClick={() => onSelect(peer.id)}>
       <span className={`icon-un-read ${state === "un-read" ? "show" : ""}`} aria-label={state === "un-read" ? "Unread" : undefined} />
       <div className="ava-user-conversation">
-        <UserThumbnail avaUrl={peer.avaUrl} size={45} />
+        <UserThumbnail user={peer} size={45} />
         {isOnline && <span className="icon-online" title="Active now" />}
       </div>
       <Flex vertical gap={2} className="conversation-text none-copy">
@@ -72,7 +72,7 @@ function FoundUsers({ keyword, typed, onSelect }) {
     <Flex vertical gap={12}>
       {found.ids.map((id) => (
         <button type="button" key={id} className="btn-plain item-user p-2 cursor-pointer none-copy" onClick={() => onSelect(id)}>
-          <UserThumbnail avaUrl={byId[id].avaUrl} size={45} />
+          <UserThumbnail user={byId[id]} size={45} />
           <Flex vertical gap={2} style={{ minWidth: 0 }}>
             <b className="user-name">{byId[id].username}</b>
             <span className="user-email">{byId[id].about}</span>

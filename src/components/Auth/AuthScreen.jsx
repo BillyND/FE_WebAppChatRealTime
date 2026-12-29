@@ -2,6 +2,7 @@ import { EyeInvisibleOutlined, EyeOutlined, LoadingOutlined } from "@ant-design/
 import { Input } from "antd";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { Logo } from "../../UI/Logo";
 import { api } from "../../lib/api";
 import { notifyError, notifySuccess } from "../../lib/notify";
 import { signIn } from "../../store/auth";
@@ -79,6 +80,7 @@ function AuthForm({ path }) {
 
   return (
     <form className="login-content container text-center" onSubmit={submit} noValidate>
+      <Logo size={56} className="login-logo" title="Social Connectify" />
       <h1 className="header-login">{page.title}</h1>
       <Link className="description-login" to={page.other[0]}>
         {page.other[1]}

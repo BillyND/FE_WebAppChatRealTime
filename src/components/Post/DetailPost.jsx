@@ -69,7 +69,7 @@ function DetailPost({ postId, onComment, onDelete }) {
       <div className="header">
         <Link className="author-link" to={`/user?id=${author.id}`}>
           <div className="ava-user-conversation">
-            <UserThumbnail avaUrl={author.avaUrl} />
+            <UserThumbnail user={author} />
             {isOnline && <span className="icon-online" title="Active now" />}
           </div>
           <div className="name">{author.username}</div>

@@ -40,12 +40,12 @@ export function InputComment({ value, setValue, onSubmit, label, subControl, aut
 }
 
 export function FooterComment({ postId }) {
-  const avaUrl = useAuth((state) => state.user?.avaUrl);
+  const me = useAuth((state) => state.user);
   const [value, setValue] = useState("");
 
   return (
     <div className="footer-comment">
-      <UserThumbnail avaUrl={avaUrl} size={38} />
+      <UserThumbnail user={me} size={38} />
       <InputComment
         label="Write a comment"
         value={value}

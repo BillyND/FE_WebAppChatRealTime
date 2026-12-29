@@ -2,6 +2,7 @@ import { Flex } from "antd";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { UserThumbnail } from "../../UI/UserThumbnail";
+import { initialsAvatar } from "../../lib/avatar";
 import { TYPE_STYLE_APP } from "../../lib/constants";
 import { plural } from "../../lib/format";
 import { useWindowSize } from "../../lib/hooks";
@@ -33,8 +34,8 @@ function DetailUser({ user, isMe }) {
           </h1>
           {email && <span className="profile-small">{email}</span>}
         </Flex>
-        <button type="button" className="btn-plain press-active" aria-label="View picture full screen" onClick={() => previewImage(avaUrl || "/default-avatar.webp")}>
-          <UserThumbnail avaUrl={avaUrl} size={isMobile ? 64 : 84} />
+        <button type="button" className="btn-plain press-active" aria-label="View picture full screen" onClick={() => previewImage(avaUrl || initialsAvatar(id, username))}>
+          <UserThumbnail user={user} size={isMobile ? 64 : 84} />
         </button>
       </Flex>
       {about && <span className="profile-small profile-about">{about}</span>}

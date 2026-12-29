@@ -23,7 +23,7 @@ const ConversationContent = ({ peerId, thread, scroller, dragging }) => {
         <div ref={more} className="reach" />
         {!nextBefore && status !== "loading" && (
           <Flex vertical align="center" justify="center" gap={12} className="pt-5 chat-intro">
-            <UserThumbnail avaUrl={peer.avaUrl} size={70} />
+            <UserThumbnail user={peer} size={70} />
             <b>{peer.username}</b>
             <Link to={`/user?id=${peer.id}`} className="btn-view-profile press-active">
               View profile

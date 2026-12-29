@@ -16,7 +16,7 @@ export function DetailComment({ comment, onDelete }) {
 
   return (
     <div className="comment-item">
-      <UserThumbnail avaUrl={comment.author.avaUrl} size={32} />
+      <UserThumbnail user={comment.author} size={32} />
       <div className="wrap-detail-comment" style={editing ? { flex: 1 } : { width: "fit-content" }}>
         <div className="comment-row">
           {isOwner && !editing && (
