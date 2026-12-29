@@ -1,5 +1,6 @@
 // The old app's data, faked in every shape found in the real database.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import bcrypt from "bcryptjs";
 import { ObjectId } from "mongodb";
@@ -49,10 +50,19 @@ const sourceSnapshot = () =>
 
 beforeAll(async () => {
   cloud = await startFakeCloudinary();
-  links = createServer((req, res) => res.writeHead(req.url!.startsWith("/dead") ? 404 : 200, { "content-type": "image/png" }).end());
+  links = createServer((req, res) => {
+    res.writeHead(req.url!.startsWith("/dead") ? 404 : 200, { "content-type": "image/png" });
+    res.end(req.url!.includes("oldghost") ? "the old default picture" : "");
+  });
   await new Promise<void>((resolve) => links.listen(0, "127.0.0.1", resolve));
   linkBase = `http://127.0.0.1:${(links.address() as { port: number }).port}`;
-  env = { ...cloud.env, MONGODB_URI: inject("mongoUri"), MONGODB_DB: target, LEGACY_DB: source };
+  env = {
+    ...cloud.env,
+    MONGODB_URI: inject("mongoUri"),
+    MONGODB_DB: target,
+    LEGACY_DB: source,
+    LEGACY_DEFAULT_AVATAR_SHA256: createHash("sha256").update("the old default picture").digest("hex"),
+  };
 
   const password = await bcrypt.hash("oldpw1", 10);
   const hex = (v: ObjectId) => v.toHexString();
@@ -62,7 +72,7 @@ beforeAll(async () => {
       user(ann, "aNn@Example.com", "ann", { isAdmin: true, displayName: "Ann A", about: "hello", age: null, avaUrl: INLINE, followings: [hex(ben)], followers: [42, "junk", hex(cat)] }),
       user(ben, "ben@example.com", "ben", { avaUrl: `${linkBase}/fake-cloud/image/upload/v1/benface.png`, cloudinaryId: "benface", age: 30, followings: [hex(ghost)], followers: [hex(ann)] }),
       user(cat, "cat@example.com", "cat", { avaUrl: "https://cdn.pagefly.io/images/custom/cutechibighostcharacter.webp", followings: [hex(ann), hex(cat)], followers: [], avatar: "x", profilePicture: "" }),
-      user(ann2, "ann@example.com", "ann_two", { followings: [], followers: [], createdAt: at(2) }),
+      user(ann2, "ann@example.com", "ann_two", { followings: [], followers: [], createdAt: at(2), avaUrl: `${linkBase}/fake-cloud/image/upload/v1/oldghost.png`, cloudinaryId: "oldghost" }),
     ]);
     const post = (_id: ObjectId, userId: ObjectId, extra: object) => ({ _id, userId: hex(userId), username: "old", userEmail: "old@example.com", avaUrl: "", description: "text", likerIds: [], comments: 99, createdAt: at(3), updatedAt: at(3), ...extra });
     await db.collection("posts").insertMany([
@@ -134,7 +144,8 @@ describe("migration", () => {
       expect(a).toMatchObject({ email: "aNn@Example.com", isAdmin: false, about: "hello", followerCount: 1, followingCount: 1, createdAt: at(1) });
       expect(a.avatar.publicId).toContain(`/avatar/${ann}/legacy-${ann}`);
       // Two accounts with the same address in different letters are both kept and stay distinct.
-      expect(await db.collection("users").findOne({ _id: ann2 })).toMatchObject({ email: "ann@example.com" });
+      // Its picture was a stored copy of the old default, so it gets the new initial avatar.
+      expect(await db.collection("users").findOne({ _id: ann2 })).toMatchObject({ email: "ann@example.com", avatar: null });
       expect(await db.collection("users").findOne({ _id: cat })).toMatchObject({ avatar: null, followingCount: 1, followerCount: 0 });
       expect(await db.collection("users").findOne({ _id: ben })).toMatchObject({ followerCount: 1, avatar: { publicId: "benface" } });
       expect(await db.collection("posts").findOne({ _id: p1 })).toMatchObject({ likeCount: 2, commentCount: 2, createdAt: at(3), image: { publicId: "pic1", width: 1000, height: 500 } });

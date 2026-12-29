@@ -7,6 +7,7 @@
 // The old database is only ever read. Every record keeps its _id; records already copied are
 // remembered in the "migrated" collection, so running again adds only what is new and never
 // brings back something deleted in the new app. Output holds counts and ids, never content.
+import { createHash } from "node:crypto";
 import { MongoClient, ObjectId, type AnyBulkWriteOperation, type Db, type Document } from "mongodb";
 import { config } from "./config.js";
 import { closeDatabase, database, type CommentDoc, type ConversationDoc, type ImageDoc, type MessageDoc, type PostDoc, type UserDoc } from "./db.js";
@@ -16,6 +17,8 @@ import { uploadInline, type UploadKind } from "./services/cloudinary.js";
 const dryRun = process.argv.includes("--dry-run");
 const sourceName = process.env.LEGACY_DB || "social-dtb";
 const DEFAULT_AVATAR = "cutechibighostcharacter";
+/** The same default picture, which the old app copied into Cloudinary when someone saved their profile. */
+const DEFAULT_AVATAR_SHA256 = process.env.LEGACY_DEFAULT_AVATAR_SHA256 || "6e13abdb8af2c3de23e0e6679f2adbd4f3e9b43e78780ce88217bd366f48f8e6";
 
 // ---------------------------------------------------------------- report
 
@@ -68,6 +71,16 @@ function stillThere(url: string) {
     checked.set(url, result);
   }
   return result;
+}
+
+async function sha256Of(url: string) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return null;
+    return createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");
+  } catch {
+    return null;
+  }
 }
 
 /** The file may be deleted later only if the old record's id really is that file, in this account. */
@@ -222,6 +235,15 @@ async function migrate(source: Db, target: Db) {
   await write<Document>(target, "users", newUsers.map((user) => ({ updateOne: { filter: { _id: user._id }, update: { $setOnInsert: { ...user, isAdmin: false } }, upsert: true } })));
   await write<Document>(target, "users", avatarRetries.map(({ id, image }) => ({ updateOne: { filter: { _id: id, avatar: null }, update: { $set: { avatar: image } } } })));
   await remember([...newUsers.map((user) => `users:${user._id}`), ...avatarDone]);
+
+  // ---- copies of the old default picture are dropped, so those people get the new initial avatar.
+  // Runs every time, which also cleans a database filled by an earlier run.
+  const linked: { id: string; url: string }[] = dryRun
+    ? oldUsers.flatMap((old) => (isLink(text(old.avaUrl)) && !text(old.avaUrl).includes(DEFAULT_AVATAR) ? [{ id: String(old._id), url: text(old.avaUrl) }] : []))
+    : (await target.collection<UserDoc>("users").find({ "avatar.url": { $type: "string" } }, { projection: { avatar: 1 } }).toArray()).map((user) => ({ id: String(user._id), url: user.avatar!.url! }));
+  const copies = (await mapLimit(linked, 6, async (user) => ((await sha256Of(user.url)) === DEFAULT_AVATAR_SHA256 ? user.id : null))).filter((id) => id !== null);
+  count("pictures", "copies of the old default avatar, removed", copies.length);
+  await write<Document>(target, "users", copies.map((id) => ({ updateOne: { filter: { _id: new ObjectId(id) }, update: { $set: { avatar: null } } } })));
 
   // ---- follows: both old lists are merged, so a follow recorded on one side only is kept
   const pairs = new Map<string, [string, string]>();
