@@ -159,3 +159,19 @@ test("when Clerk cannot be reached the screen says so", async ({ browser }) => {
   await expect(page.getByRole("alert")).toContainText("could not be reached", { timeout: 30_000 });
   problems = [];
 });
+
+test("signing out while Clerk is still loading really signs out", async ({ browser }) => {
+  const { page, context } = await browserFor(browser);
+  await signIn(page, unique("early"));
+  await expect(home(page)).toBeVisible();
+  // Clerk's script now takes a while, and the sign-out address is opened right away.
+  await context.route("**/clerk.browser.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.fallback();
+  });
+  await page.goto("/logout");
+  await expect(page).toHaveURL(/\/login$/, { timeout: 20_000 });
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+});

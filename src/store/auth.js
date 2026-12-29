@@ -29,7 +29,12 @@ export const myId = () => useAuth.getState().user?.id;
 
 /** Set while Clerk is in charge: how to renew our session and how to sign out there. */
 let provider = null;
-export const setSignInProvider = (value) => (provider = value);
+let providerArrived = () => {};
+const providerReady = new Promise((resolve) => (providerArrived = resolve));
+export const setSignInProvider = (value) => {
+  provider = value;
+  if (value) providerArrived();
+};
 
 /** Leaving the account reloads the page, so nothing of it stays in memory. */
 export function leave() {
@@ -63,6 +68,8 @@ export async function signIn(email, password) {
 }
 
 export async function signOut() {
+  // Signing out before Clerk has loaded would leave its session, which signs the person straight back in.
+  if (USES_CLERK && !provider) await Promise.race([providerReady, new Promise((resolve) => setTimeout(resolve, 8_000))]);
   await api("/auth/logout", { method: "POST", body: {} }).catch((error) => {
     if (error.status !== 401) throw error;
   });
