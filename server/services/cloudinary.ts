@@ -45,6 +45,31 @@ export function uploadTicket(kind: UploadKind, userId: string) {
   };
 }
 
+/**
+ * Server-side upload, used only to move pictures that the old app stored inline in the database.
+ * The name is derived from the record, so running it again replaces the same file.
+ */
+export async function uploadInline(kind: UploadKind, userId: string, name: string, dataUri: string): Promise<ImageDoc> {
+  assertConfigured();
+  const signed = {
+    overwrite: "true",
+    public_id: `${folder(kind, userId)}/${name}`,
+    timestamp: Math.floor(Date.now() / 1000),
+    transformation: INCOMING[kind],
+  };
+  const body = new FormData();
+  for (const [key, value] of Object.entries(signed)) body.set(key, String(value));
+  body.set("api_key", config.cloudinary.apiKey);
+  body.set("signature", sign(signed));
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUri);
+  if (!match) throw new Error("not a base64 picture");
+  body.set("file", new Blob([Buffer.from(match[2]!, "base64")], { type: match[1]! }), "legacy");
+  const response = await fetch(`${config.cloudinary.apiBase}/v1_1/${config.cloudinary.cloudName}/image/upload`, { method: "POST", body, signal: AbortSignal.timeout(60_000) });
+  if (!response.ok) throw new Error(`upload answered ${response.status}`);
+  const result = (await response.json()) as { public_id: string; version: number; format: string; width: number; height: number };
+  return { publicId: result.public_id, version: result.version, format: result.format, width: result.width, height: result.height };
+}
+
 /** Accepts an upload only if Cloudinary signed it and it sits in this user's own folder. */
 export function acceptUpload(kind: UploadKind, userId: string, ref: ImageRef): ImageDoc {
   assertConfigured();
